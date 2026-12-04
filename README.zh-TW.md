@@ -2,7 +2,7 @@
 
 # RustDesk for Jetson Nano
 
-**讓 Jetson Nano 當被控端的 RustDesk 1.2.0 非官方修改版**<br>
+**用硬體加速，讓遠端操控 Jetson Nano 又順又省**<br>
 Tegra 硬體 VP8／H.264／H.265 編碼 · 拖曳視窗不再越拖越慢
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENCE)

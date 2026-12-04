@@ -2,7 +2,7 @@
 
 # RustDesk for Jetson Nano
 
-**Unofficial RustDesk 1.2.0 fork for a Jetson Nano used as the controlled side**<br>
+**Smooth, hardware-accelerated remote control of your Jetson Nano**<br>
 Tegra hardware VP8 / H.264 / H.265 encoding · no more pointer lag while dragging
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENCE)
