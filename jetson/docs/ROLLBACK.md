@@ -35,3 +35,9 @@ debug 測試版經覆寫運行約 2.5 小時後，使用者以 sudo 執行 rollb
 ## 第二次回復（2026-12-03 23:02）
 
 使用者執行 rollback-test.sh 後輸出：active、enabled、path=/usr/bin/rustdesk、`31484 root /usr/bin/rustdesk --service`、identity: UNCHANGED。隨後由一般帳號查證：/run/systemd/system/rustdesk.service.d 已不存在、/run/rustdesk-test 只剩 evidence.log 與 identity 檔、--service 於 23:02:50 啟動、--server 為 /usr/lib/rustdesk/rustdesk 且未持有 /dev/nvhost-msenc。回復後約 30 秒內第一次連線出現「無法透過 ID 伺服器連線」，等待註冊完成後 Windows 原版客戶端以同一 ID 與已存密碼連線成功。目前 Jetson 執行的是原版。
+
+## 永久安裝（2026-12-04）
+
+scripts/install-permanent.sh 把執行檔裝到 /opt/rustdesk-jetson/rustdesk，並以 /etc/systemd/system/rustdesk.service.d/jetson.conf 讓服務改跑 /opt/rustdesk-jetson/launch.sh；啟動器核對 SHA-256 後才執行自訂版，否則執行 /usr/bin/rustdesk。官方套件的檔案與 /root/.config/rustdesk 均未更動。回復：scripts/uninstall-permanent.sh 只移除 drop-in，/opt/rustdesk-jetson 保留。
+
+實測：安裝 a526a23e 後服務為 active，--service 與 --server 皆為 /opt/rustdesk-jetson/rustdesk；重開機一次後，開機 5 秒內服務自動以同一路徑啟動，約 38 秒後 --server 啟動。未驗證：雜湊不符時的回退路徑（未實際觸發）、uninstall-permanent.sh（未執行過）、官方套件升級後 drop-in 是否仍有效。
