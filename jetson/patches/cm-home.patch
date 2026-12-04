@@ -1,0 +1,18 @@
+diff --git a/src/platform/linux.rs b/src/platform/linux.rs
+index ba200165..2b4017ac 100644
+--- a/src/platform/linux.rs
++++ b/src/platform/linux.rs
+@@ -540,6 +540,13 @@ pub fn run_as_user(arg: Vec<&str>, user: Option<(String, String)>) -> ResultType
+     let xdg = &format!("XDG_RUNTIME_DIR=/run/user/{}", uid) as &str;
+     let mut args = vec![xdg, "-u", &username, cmd.to_str().unwrap_or("")];
+     args.append(&mut arg.clone());
++    // sudo before 1.8.29 (Ubuntu 18.04) keeps the service's HOME=/root, so the
++    // connection manager, running as the user, cannot read the user's settings
++    // (e.g. the UI language) and falls back to defaults. -H sets HOME to the
++    // user's home, as newer sudo does by default.
++    if arg.first().map_or(false, |a| a.starts_with("--cm")) {
++        args.insert(0, "-H");
++    }
+     // -E required for opensuse
+     if is_opensuse() {
+         args.insert(0, "-E");

@@ -285,3 +285,9 @@ xrender 後端的 FPS 與整機忙碌率和關閉 compton 相當，compton 本�
 - libflutter_linux_gtk.so（1.2.0 與 1.5.3 的 ARM64 安裝包皆同）沒有任何 Fc* 未定義符號，內含 /usr/share/fonts/ 字串，即 Skia 的自訂目錄字型管理；它不實作逐字備援。libapp.so 內的字型清單為 Roboto、Ubuntu、Cantarell、DejaVu Sans、Liberation Sans、Arial，此機已裝的 Ubuntu、DejaVu Sans、Liberation Sans 都沒有中文字。1.2.0 與 1.5.3 的 flutter/lib 均未設定 fontFamilyFallback。
 
 修正：scripts/make-cjk-font.py 把 NotoSansCJK-Regular/Bold.ttc 中的 Noto Sans CJK TC 另存為家族名 Cantarell 的 OTF，scripts/install-cjk-font.sh 裝到 /usr/share/fonts/opentype/rustdesk-cjk/。先在使用者層級的 mount namespace 內讓官方主視窗看見這兩個檔案，中文正常顯示、英文外觀不變；正式安裝後在一般環境下重開主視窗，結果相同。連線管理視窗待使用者重連確認。RustDesk 依 zh_TW 語系選出的介面文字是簡體，與字型無關。
+
+## 連線管理視窗的介面語言（2026-12-04，0.1.1）
+
+現象：使用者設定檔加入 `lang = 'zh-tw'` 後，主視窗是繁體，連線管理視窗仍是簡體。--cm 程序的環境為 HOME=/root（Ubuntu 18.04 的 sudo 1.8.21 沿用服務的 HOME），以使用者身分執行時讀不到 /root/.config/rustdesk，只好依語系自行判斷。另：開著的主視窗關閉時會把記憶體中的設定整份寫回，蓋掉期間對設定檔的修改，修改前要先關閉主視窗。
+
+修正：patches/cm-home.patch 讓 run_as_user 啟動 --cm 時加 `sudo -H`。0f62dc28 永久安裝後重連，--cm 程序為 `sudo -H ... --cm`、環境 HOME 為使用者家目錄，使用者確認連線管理視窗為繁體。

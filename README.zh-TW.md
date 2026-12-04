@@ -50,6 +50,7 @@ Jetson Nano、桌面 1920×1080、區網，與官方 1.2.0 比較：
 | **硬體 H.264／H.265** | `libs/scrap/src/common/jetson_h26x.rs`、`codec.rs` | `nvv4l2h264enc`／`nvv4l2h265enc`；客戶端選單會出現 H264、H265，可在執行中調碼率；失敗時退回 VP8 | `RUSTDESK_JETSON_H26X=0` |
 | **滑鼠移動合併** | `src/server/connection.rs` | 佇列中連續的滑鼠移動只處理最新一筆，按鍵與滾輪順序不變 | `RUSTDESK_MOUSE_COALESCE=0` |
 | **`--cm` 執行檔指定** | `src/platform/linux.rs` | `RUSTDESK_CM_EXE` 指向官方 1.2.0 執行檔，因為本建置不含 Flutter／Sciter 介面 | — |
+| **`--cm` 使用使用者的 HOME** | `src/platform/linux.rs` | 連線管理視窗改以 `sudo -H` 啟動；Ubuntu 18.04 的 sudo 否則會沿用 `HOME=/root`，讀不到使用者的設定（例如介面語言） | — |
 
 - 全部以 `scrap/jetson-vp8` 這個 cargo feature 開啟，只在 aarch64 Linux 生效。
 - 客戶端不需修改；已用 Windows 原版 RustDesk 1.5.3 連線驗證。
@@ -196,7 +197,7 @@ sudo jetson/scripts/install-cjk-font.sh ~/rustdesk-cjk-font
 |---|---|
 | `jetson/docs/` | 量測、建置、回復、研究與驗收報告 |
 | `jetson/scripts/` | 建置、切換／回復、量測與延遲探針 |
-| `jetson/patches/` | 同一批改動的補丁檔，可套在乾淨的官方 1.2.0 上（順序：`jetson-vp8` → `jetson-h26x` → `mouse-coalesce`） |
+| `jetson/patches/` | 同一批改動的補丁檔，可套在乾淨的官方 1.2.0 上（順序：`jetson-vp8` → `jetson-h26x` → `mouse-coalesce` → `cm-home`） |
 | `jetson/logs/` | 量測原始記錄 |
 | `CHANGELOG.md`、`VERSION` | 本分支自己的修改紀錄與版本號（與上游的 1.2.0 無關） |
 
