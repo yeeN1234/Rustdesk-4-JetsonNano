@@ -41,3 +41,9 @@ patches/jetson-vp8.patch 已由工作樹 `git diff HEAD` 重新產生，舊 SHA-
 同日再加 patches/jetson-h26x.patch（H.264／H.265 硬體後端，動到 codec.rs、mod.rs 並新增 jetson_h26x.rs），須在 jetson-vp8.patch 之後套用；已在 Jetson 以乾淨的 HEAD 檔案驗證兩個補丁依序套用後與工作樹逐位元相同。介面測試為 scripts/verify_h26x.rs，放進 libs/scrap/examples/ 後以 `cargo build --release -p scrap --example verify_h26x --features jetson-vp8,wayland` 建置（只開 jetson-vp8 時 scrap 本身編不過，缺 wayland 模組）。
 
 release 版使用 scripts/build-release.sh：上游 profile 為 lto=true、codegen-units=1，在 4 GB 的 Nano 上改為 LTO 關閉、codegen-units=16，其餘（panic=abort、strip）不變。與官方發行檔比較時須註明此差異，另官方為 Flutter 版並可能啟用其他 feature。
+
+## 兩台機器：一台編譯、一台測試
+
+編譯會吃滿 4 顆核心，和量測搶資源。有第二台同規格的 Nano 時，可以把工具鏈目錄整個複製過去當編譯機（複製後要把 pkgconfig/*.pc 等文字檔裡寫死的舊路徑換成新路徑），測試機只負責連線與量測。
+
+scripts/remote-build.sh 在開發機上執行：`sync` 把工作區送到編譯機（只改寫內容有變的檔案，維持增量編譯），`build` 在編譯機啟動編譯並等待，`deliver <標籤>` 把執行檔送到測試機、兩端比對 SHA-256 並印出切換指令，`all <標籤>` 一次做完。主機與目錄寫在不進版控的 scripts/remote.env。實測（2026-12-04）：編譯機首次完整編譯 41 分 34 秒；所有來源檔時間戳被更新後的重編 7 分 05 秒，且兩次產出的執行檔 SHA-256 相同。編譯機與原測試機編出的執行檔大小相同、雜湊不同（路徑不同），編譯機產出的執行檔尚未實際連線測試。

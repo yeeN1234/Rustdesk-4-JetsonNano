@@ -35,18 +35,18 @@ H.264、H.265 與硬體 VP8 在同場對照下 FPS（24.6／26.0／27.0）與 CP
 
 完整數據、方法與原始記錄：[docs/BENCHMARK.md](jetson/docs/BENCHMARK.md)、[docs/FINAL_REPORT.md](jetson/docs/FINAL_REPORT.md)、`jetson/logs/`。
 
-## 建議的系統設定：關閉 compton
+## 建議的系統設定：compton 改用 xrender 後端
 
-這是 Jetson 上的系統設定，不屬於 RustDesk 程式，所以抓這個分支下來不會自動套用。JetPack 預設的 LXDE 桌面會啟動 `compton` 合成器（視窗陰影、透明、淡入淡出），在 Nano 上它拖慢的幅度比換編碼格式的差異還大：
+這是 Jetson 上的系統設定，不屬於 RustDesk 程式，所以抓這個分支下來不會自動套用。JetPack 預設的 LXDE 桌面以 `compton --backend glx -b` 啟動合成器；在 Nano 上 glx 後端拖慢的幅度比換編碼格式的差異還大，xrender 後端則不會：
 
-| 1080p、H.265 硬體、同一條連線 | compton 開 | compton 關 |
-|---|---:|---:|
-| FPS | 26.0 | 34.1 |
-| 整機 CPU 忙碌率 | 48.9% | 37.3% |
-| Xorg CPU（一顆核心＝100%） | 47% | 31% |
-| compton CPU | 24% | 0 |
+| 1080p、H.265 硬體、同一條連線 | glx（預設） | xrender | 關閉 compton |
+|---|---:|---:|---:|
+| FPS | 29.1 | 34.0 | 約 34 |
+| 整機 CPU 忙碌率 | 48.5% | 37.4% | 35.5% |
+| Xorg CPU（一顆核心＝100%） | 44% | 35% | 30% |
+| compton CPU | 39% | 3% | 0 |
 
-只對目前使用者關閉、不動系統檔案的做法：
+只對目前使用者改用 xrender、不動系統檔案的做法：
 
 ```bash
 mkdir -p ~/.config/autostart
@@ -54,13 +54,17 @@ cat > ~/.config/autostart/nvlxde-compton.desktop <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=Compton (X Compositor)
-Exec=compton --backend glx -b
-Hidden=true
+Exec=compton --backend xrender -b
+OnlyShowIn=LXDE
 EOF
-pkill -x compton
+pkill -x compton; compton --backend xrender -b
 ```
 
-刪掉該檔後重新登入（或執行 `compton --backend glx -b`）即可恢復。代價是沒有陰影與透明效果，視窗與程式的行為不變。兩種狀態各只有一組 FPS 讀值；關閉後的延遲與畫面撕裂沒有量測，自動啟動的覆寫也尚未經過重新登入驗證。細節見 [jetson/docs/BENCHMARK.md](jetson/docs/BENCHMARK.md)。
+刪掉該檔後重新登入即可回到預設。
+
+完全關閉 compton 的 FPS 相同，但把其他視窗拖過 RustDesk 自己的連線管理視窗時，會留下殘影直到停手：沒有合成器時，被露出的區域要由那個視窗自己重畫，而它跟不上。改用 xrender 後殘影消失。
+
+xrender 量了兩輪，結果相同；glx 與關閉各一輪。殘影消失、延遲與畫面撕裂是目視判斷，沒有量測。覆寫檔先前以「停用」的寫法經過重開機與重新登入驗證，改成 xrender 指令後尚未再驗證一次。細節見 [jetson/docs/BENCHMARK.md](jetson/docs/BENCHMARK.md)。
 
 ## 限制（請先看）
 

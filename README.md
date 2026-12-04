@@ -36,18 +36,18 @@ H.264, H.265 and hardware VP8 measured back to back gave similar FPS (24.6 / 26.
 
 Full numbers, method and raw logs: [jetson/docs/BENCHMARK.md](jetson/docs/BENCHMARK.md), [jetson/docs/FINAL_REPORT.md](jetson/docs/FINAL_REPORT.md), `jetson/logs/` (documents are in Traditional Chinese).
 
-## Recommended system setting: turn off compton
+## Recommended system setting: run compton with the xrender backend
 
-This is a setting on the Jetson, not part of the RustDesk code, so cloning this fork does not apply it. The stock LXDE desktop on JetPack starts the `compton` compositor (window shadows, transparency, fades). On the Nano it costs more than any codec choice gains:
+This is a setting on the Jetson, not part of the RustDesk code, so cloning this fork does not apply it. The stock LXDE desktop on JetPack starts the compositor as `compton --backend glx -b`. On the Nano the glx backend costs more than any codec choice gains; the xrender backend does not:
 
-| 1080p, H.265 hardware, same session | compton on | compton off |
-|---|---:|---:|
-| FPS | 26.0 | 34.1 |
-| Whole-machine CPU busy | 48.9% | 37.3% |
-| Xorg CPU (100% = one core) | 47% | 31% |
-| compton CPU | 24% | 0 |
+| 1080p, H.265 hardware, same session | glx (stock) | xrender | compton off |
+|---|---:|---:|---:|
+| FPS | 29.1 | 34.0 | about 34 |
+| Whole-machine CPU busy | 48.5% | 37.4% | 35.5% |
+| Xorg CPU (100% = one core) | 44% | 35% | 30% |
+| compton CPU | 39% | 3% | 0 |
 
-To turn it off for the current user without touching system files:
+To switch the current user to xrender without touching system files:
 
 ```bash
 mkdir -p ~/.config/autostart
@@ -55,13 +55,17 @@ cat > ~/.config/autostart/nvlxde-compton.desktop <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=Compton (X Compositor)
-Exec=compton --backend glx -b
-Hidden=true
+Exec=compton --backend xrender -b
+OnlyShowIn=LXDE
 EOF
-pkill -x compton
+pkill -x compton; compton --backend xrender -b
 ```
 
-Delete that file and log in again (or run `compton --backend glx -b`) to restore it. You lose shadows and transparency; windows and applications behave the same. There is one set of FPS readings per state; latency and tearing with compton off were not measured, and the autostart override has not yet been checked across a re-login. Details: [jetson/docs/BENCHMARK.md](jetson/docs/BENCHMARK.md).
+Delete that file and log in again to return to the stock setting.
+
+Turning compton off entirely gives the same FPS, but then a window dragged across RustDesk's own connection-manager window leaves trails until you stop: without a compositor that window has to repaint the uncovered area itself and cannot keep up. With xrender the trails are gone.
+
+xrender was measured twice with the same result; glx and off once each. The absence of trails, the latency and the tearing were judged by eye, not measured. The override file was checked across a reboot and re-login in its earlier "disabled" form, not yet with the xrender command. Details: [jetson/docs/BENCHMARK.md](jetson/docs/BENCHMARK.md).
 
 ## Limitations (read first)
 
