@@ -1127,6 +1127,16 @@ fn get_encoder_config(
                     keyframe_interval,
                 });
             }
+            #[cfg(feature = "jetson")]
+            if let Some(cfg) = scrap::jetson::encoder_config(
+                negotiated_codec,
+                c.width,
+                c.height,
+                quality,
+                keyframe_interval,
+            ) {
+                return cfg;
+            }
             #[cfg(feature = "hwcodec")]
             if let Some(hw) = HwRamEncoder::try_get(negotiated_codec) {
                 return EncoderCfg::HWRAM(HwRamEncoderConfig {

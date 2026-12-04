@@ -55,6 +55,15 @@ pub enum EncoderCfg {
     HWRAM(HwRamEncoderConfig),
     #[cfg(feature = "vram")]
     VRAM(VRamEncoderConfig),
+    #[cfg(feature = "jetson")]
+    JETSON(crate::jetson::JetsonEncoderConfig),
+}
+
+/// The Jetson H.264/H.265 path broke: continue on VP8. The video service sees
+/// the codec change and rebuilds its encoder.
+#[cfg(feature = "jetson")]
+pub(crate) fn jetson_fallback_to_vp8() {
+    *ENCODE_CODEC_FORMAT.lock().unwrap() = CodecFormat::VP8;
 }
 
 pub trait EncoderApi {
@@ -134,6 +143,48 @@ impl Encoder {
     pub fn new(config: EncoderCfg, i444: bool) -> ResultType<Encoder> {
         log::info!("new encoder: {config:?}, i444: {i444}");
         match config {
+            #[cfg(feature = "jetson")]
+            EncoderCfg::VPX(ref vpx)
+                if vpx.codec == VpxVideoCodecId::VP8 && !i444 && crate::jetson::vp8_usable() =>
+            {
+                match crate::jetson::JetsonEncoder::new(config.clone(), i444) {
+                    Ok(hw) => Ok(Encoder {
+                        codec: Box::new(hw),
+                    }),
+                    Err(e) => {
+                        log::warn!("Jetson VP8 initialization failed, using libvpx: {e}");
+                        Ok(Encoder {
+                            codec: Box::new(VpxEncoder::new(config, i444)?),
+                        })
+                    }
+                }
+            }
+            #[cfg(feature = "jetson")]
+            EncoderCfg::JETSON(ref c) => {
+                let (width, height, quality, keyframe_interval) =
+                    (c.width, c.height, c.quality, c.keyframe_interval);
+                match crate::jetson::JetsonEncoder::new(config.clone(), i444) {
+                    Ok(hw) => Ok(Encoder {
+                        codec: Box::new(hw),
+                    }),
+                    Err(e) => {
+                        // Keep the session alive on VP8 and stop offering H.264/H.265.
+                        log::warn!("Jetson H.264/H.265 initialization failed, using VP8: {e}");
+                        crate::jetson::mark_h26x_failed();
+                        jetson_fallback_to_vp8();
+                        Encoder::new(
+                            EncoderCfg::VPX(VpxEncoderConfig {
+                                width: width as _,
+                                height: height as _,
+                                quality,
+                                codec: VpxVideoCodecId::VP8,
+                                keyframe_interval,
+                            }),
+                            false,
+                        )
+                    }
+                }
+            }
             EncoderCfg::VPX(_) => Ok(Encoder {
                 codec: Box::new(VpxEncoder::new(config, i444)?),
             }),
@@ -228,6 +279,16 @@ impl Encoder {
             if _all_support_h265_decoding {
                 h265hw_encoding =
                     HwRamEncoder::try_get(CodecFormat::H265).map_or(None, |c| Some(c.name));
+            }
+        }
+        #[cfg(feature = "jetson")]
+        {
+            let (h264, h265) = crate::jetson::available();
+            if h264 && _all_support_h264_decoding {
+                h264hw_encoding = Some("nvv4l2h264enc".to_owned());
+            }
+            if h265 && _all_support_h265_decoding {
+                h265hw_encoding = Some("nvv4l2h265enc".to_owned());
             }
         }
         let h264_useable =
@@ -351,6 +412,12 @@ impl Encoder {
             encoding.h264 |= VRamEncoder::available(CodecFormat::H264).len() > 0;
             encoding.h265 |= VRamEncoder::available(CodecFormat::H265).len() > 0;
         }
+        #[cfg(feature = "jetson")]
+        {
+            let (h264, h265) = crate::jetson::available();
+            encoding.h264 |= h264;
+            encoding.h265 |= h265;
+        }
         encoding
     }
 
@@ -392,6 +459,14 @@ impl Encoder {
                     return;
                 }
             },
+            #[cfg(feature = "jetson")]
+            EncoderCfg::JETSON(c) => {
+                if c.h265 {
+                    CodecFormat::H265
+                } else {
+                    CodecFormat::H264
+                }
+            }
         };
         let current = ENCODE_CODEC_FORMAT.lock().unwrap().clone();
         if current != format {
@@ -415,6 +490,8 @@ impl Encoder {
             EncoderCfg::HWRAM(_) => false,
             #[cfg(feature = "vram")]
             EncoderCfg::VRAM(_) => false,
+            #[cfg(feature = "jetson")]
+            EncoderCfg::JETSON(_) => false,
         };
         prefer_i444 && i444_useable && !decodings.is_empty()
     }
