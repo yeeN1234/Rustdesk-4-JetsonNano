@@ -141,7 +141,7 @@ extern "C" {
 
 // https://github.com/webmproject/libvpx/blob/master/vpx/src/vpx_image.c
 #[inline]
-fn get_vpx_i420_stride(
+pub(super) fn get_vpx_i420_stride(
     width: usize,
     height: usize,
     stride_align: usize,

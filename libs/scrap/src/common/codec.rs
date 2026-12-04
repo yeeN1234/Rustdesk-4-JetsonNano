@@ -37,6 +37,13 @@ lazy_static::lazy_static! {
     static ref CODEC_NAME: Arc<Mutex<CodecName>> = Arc::new(Mutex::new(CodecName::VP9));
 }
 
+/// Called when the Jetson H.264/H.265 path breaks: the video service sees the codec
+/// change and rebuilds its encoder as VP8.
+#[cfg(all(target_os = "linux", target_arch = "aarch64", feature = "jetson-vp8"))]
+pub(crate) fn jetson_h26x_fallback() {
+    *CODEC_NAME.lock().unwrap() = CodecName::VP8;
+}
+
 #[derive(Debug, Clone)]
 pub struct HwEncoderConfig {
     pub name: String,
@@ -105,6 +112,16 @@ impl Encoder {
     pub fn new(config: EncoderCfg) -> ResultType<Encoder> {
         log::info!("new encoder:{:?}", config);
         match config {
+            #[cfg(all(target_os = "linux", target_arch = "aarch64", feature = "jetson-vp8"))]
+            EncoderCfg::VPX(cfg) if cfg.codec == VpxVideoCodecId::VP8 => {
+                match super::jetson_vp8::JetsonVp8::new(config.clone()) {
+                    Ok(hw) => Ok(Encoder { codec: Box::new(hw) }),
+                    Err(e) => {
+                        log::warn!("Jetson VP8 initialization failed: {}", e);
+                        Ok(Encoder { codec: Box::new(VpxEncoder::new(config)?) })
+                    }
+                }
+            }
             EncoderCfg::VPX(_) => Ok(Encoder {
                 codec: Box::new(VpxEncoder::new(config)?),
             }),
@@ -112,6 +129,25 @@ impl Encoder {
                 codec: Box::new(AomEncoder::new(config)?),
             }),
 
+            #[cfg(all(target_os = "linux", target_arch = "aarch64", feature = "jetson-vp8"))]
+            EncoderCfg::HW(ref hw) if super::jetson_h26x::is_jetson_name(&hw.name) => {
+                let (width, height, bitrate) = (hw.width, hw.height, hw.bitrate);
+                match super::jetson_h26x::JetsonH26x::new(config.clone()) {
+                    Ok(hw) => Ok(Encoder { codec: Box::new(hw) }),
+                    Err(e) => {
+                        // Keep the session alive on VP8 and stop offering H.264/H.265.
+                        log::warn!("Jetson H.26x initialization failed, using VP8: {}", e);
+                        super::jetson_h26x::mark_failed();
+                        jetson_h26x_fallback();
+                        Encoder::new(EncoderCfg::VPX(VpxEncoderConfig {
+                            width: width as _,
+                            height: height as _,
+                            bitrate: bitrate.max(1) as _,
+                            codec: VpxVideoCodecId::VP8,
+                        }))
+                    }
+                }
+            }
             #[cfg(feature = "hwcodec")]
             EncoderCfg::HW(_) => match HwEncoder::new(config) {
                 Ok(hw) => Ok(Encoder {
@@ -168,6 +204,17 @@ impl Encoder {
                 if h265_useable {
                     h265_name = best.h265.map_or(None, |c| Some(c.name));
                 }
+            }
+        }
+
+        #[cfg(all(target_os = "linux", target_arch = "aarch64", feature = "jetson-vp8"))]
+        {
+            let (h264, h265) = super::jetson_h26x::available();
+            if h264 && decodings.len() > 0 && decodings.iter().all(|(_, s)| s.ability_h264 > 0) {
+                h264_name = Some(super::jetson_h26x::H264_NAME.to_owned());
+            }
+            if h265 && decodings.len() > 0 && decodings.iter().all(|(_, s)| s.ability_h265 > 0) {
+                h265_name = Some(super::jetson_h26x::H265_NAME.to_owned());
             }
         }
 
@@ -230,6 +277,12 @@ impl Encoder {
             let best = HwEncoder::best();
             encoding.h264 = best.h264.is_some();
             encoding.h265 = best.h265.is_some();
+        }
+        #[cfg(all(target_os = "linux", target_arch = "aarch64", feature = "jetson-vp8"))]
+        {
+            let (h264, h265) = super::jetson_h26x::available();
+            encoding.h264 |= h264;
+            encoding.h265 |= h265;
         }
         encoding
     }

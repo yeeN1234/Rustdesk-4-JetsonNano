@@ -651,10 +651,38 @@ impl Connection {
         }
         #[cfg(target_os = "macos")]
         reset_input_ondisconn();
+        // Coalesce queued pointer moves: when the host injects moves slower than the
+        // client sends them, only the newest position matters. Buttons, wheel, keys
+        // and anything else keep their order. RUSTDESK_MOUSE_COALESCE=0 disables it.
+        let coalesce = std::env::var("RUSTDESK_MOUSE_COALESCE")
+            .map(|v| v != "0")
+            .unwrap_or(true);
+        let mut pending: Option<MessageInput> = None;
         loop {
-            match receiver.recv_timeout(std::time::Duration::from_millis(500)) {
+            let received = match pending.take() {
+                Some(v) => Ok(v),
+                None => receiver.recv_timeout(std::time::Duration::from_millis(500)),
+            };
+            match received {
                 Ok(v) => match v {
-                    MessageInput::Mouse((msg, id)) => {
+                    MessageInput::Mouse((mut msg, id)) => {
+                        if coalesce && (msg.mask & 0x7) == 0 {
+                            while let Ok(next) = receiver.try_recv() {
+                                match next {
+                                    MessageInput::Mouse((m, i))
+                                        if i == id
+                                            && m.mask == msg.mask
+                                            && m.modifiers == msg.modifiers =>
+                                    {
+                                        msg = m;
+                                    }
+                                    other => {
+                                        pending = Some(other);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
                         handle_mouse(&msg, id);
                     }
                     MessageInput::Key((mut msg, press)) => {

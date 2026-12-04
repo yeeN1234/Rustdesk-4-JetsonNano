@@ -31,6 +31,10 @@ cfg_if! {
     }
 }
 
+#[cfg(all(target_os = "linux", target_arch = "aarch64", feature = "jetson-vp8"))]
+mod jetson_vp8;
+#[cfg(all(target_os = "linux", target_arch = "aarch64", feature = "jetson-vp8"))]
+mod jetson_h26x;
 pub mod codec;
 pub mod convert;
 #[cfg(feature = "hwcodec")]

@@ -412,14 +412,21 @@ pub fn get_active_userid() -> String {
     get_values_of_seat0(&[1])[0].clone()
 }
 
+// Jetson build has no Sciter UI: RUSTDESK_CM_EXE (set in the systemd override)
+// points the connection manager at the stock Flutter binary of the same version.
+fn cm_exe() -> std::path::PathBuf {
+    match std::env::var_os("RUSTDESK_CM_EXE") {
+        Some(p) if !p.is_empty() => p.into(),
+        _ => std::env::current_exe().unwrap_or("".into()),
+    }
+}
+
 fn get_cm() -> bool {
     if let Ok(output) = Command::new("ps").args(vec!["aux"]).output() {
         for line in String::from_utf8_lossy(&output.stdout).lines() {
             if line.contains(&format!(
                 "{} --cm",
-                std::env::current_exe()
-                    .unwrap_or("".into())
-                    .to_string_lossy()
+                cm_exe().to_string_lossy()
             )) {
                 return true;
             }
@@ -522,7 +529,11 @@ pub fn run_as_user(arg: Vec<&str>, user: Option<(String, String)>) -> ResultType
         Some(id_name) => id_name,
         None => get_active_user_id_name(),
     };
-    let cmd = std::env::current_exe()?;
+    let cmd = if arg.first().map_or(false, |a| a.starts_with("--cm")) {
+        cm_exe()
+    } else {
+        std::env::current_exe()?
+    };
     if uid.is_empty() {
         bail!("No valid uid");
     }

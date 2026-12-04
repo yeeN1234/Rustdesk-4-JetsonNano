@@ -1,3 +1,7 @@
+> **Unofficial Jetson Nano fork (branch `jetson-nano`).** Based on RustDesk 1.2.0. Adds Tegra hardware VP8 / H.264 / H.265 encoding and pointer-move coalescing for a Jetson Nano used as the controlled side. Not affiliated with or supported by RustDesk; AGPL-3.0 like upstream. Details, measurements and limitations: [jetson/README.md](jetson/README.md).
+>
+> **非官方 Jetson Nano 修改版（`jetson-nano` 分支）。** 以 RustDesk 1.2.0 為基底，加入 Tegra 硬體 VP8／H.264／H.265 編碼與滑鼠移動合併。與 RustDesk 官方無關。說明、實測數據與限制見 [jetson/README.md](jetson/README.md)。
+
 <p align="center">
   <img src="res/logo-header.svg" alt="RustDesk - Your remote desktop"><br>
   <a href="#free-public-servers">Servers</a> •
