@@ -9,7 +9,7 @@ Tegra hardware VP8 / H.264 / H.265 encoding · no more pointer lag while draggin
 [![Platform: Jetson Nano](https://img.shields.io/badge/platform-Jetson%20Nano-76B900?logo=nvidia&logoColor=white)](#measured-results)
 [![JetPack 4.6.6](https://img.shields.io/badge/JetPack-4.6.6-76B900)](#measured-results)
 [![Upstream: RustDesk 1.2.0](https://img.shields.io/badge/upstream-RustDesk%201.2.0-orange?logo=rust)](https://github.com/rustdesk/rustdesk/tree/1.2.0)
-[![GitHub stars](https://img.shields.io/github/stars/yeeN1234/rustdesk-jetson-nano?style=flat&logo=github)](https://github.com/yeeN1234/rustdesk-jetson-nano/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/yeeN1234/Rustdesk-4-JetsonNano?style=flat&logo=github)](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/stargazers)
 
 **English** · [繁體中文](README.zh-TW.md)
 
@@ -94,8 +94,8 @@ Full numbers, method and raw logs: [jetson/docs/BENCHMARK.md](jetson/docs/BENCHM
 The first full build takes about an hour; incremental builds take about 7 minutes.
 
 ```bash
-git clone -b jetson-nano https://github.com/yeeN1234/rustdesk-jetson-nano.git
-cd rustdesk-jetson-nano
+git clone -b jetson-nano https://github.com/yeeN1234/Rustdesk-4-JetsonNano.git
+cd Rustdesk-4-JetsonNano
 bash jetson/scripts/build-release.sh <toolchain-dir>     # produces target/release/rustdesk
 ```
 
@@ -177,4 +177,4 @@ xrender was measured twice with the same result; glx and off once each. The abse
 
 ## Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=yeeN1234/rustdesk-jetson-nano&type=Date)](https://star-history.com/#yeeN1234/rustdesk-jetson-nano&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=yeeN1234/Rustdesk-4-JetsonNano&type=Date)](https://star-history.com/#yeeN1234/Rustdesk-4-JetsonNano&Date)
