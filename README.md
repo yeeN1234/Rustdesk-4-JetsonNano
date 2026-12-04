@@ -27,7 +27,7 @@ Jetson Nano, 1920×1080 desktop, LAN, compared against the official 1.2.0 build:
 | Host pointer lag while dragging a window | 18 s and growing | **10 ms** | — |
 
 > [!WARNING]
-> **Read before using it.** Tested on a single Jetson Nano, deployed only as a temporary override (permanent installation is not verified), and based on 1.2.0, so later upstream security fixes are missing. Full list: [Limitations](#limitations).
+> **Read before using it.** Tested on a single Jetson Nano, permanent installation verified across only one reboot, and based on 1.2.0, so later upstream security fixes are missing. Full list: [Limitations](#limitations).
 
 > [!NOTE]
 > Not affiliated with or supported by RustDesk. Licensed under AGPL-3.0, same as upstream (see [LICENCE](LICENCE)). Forked from RustDesk 1.2.0 (commit `b213fd09`); for the original README, see [upstream at 1.2.0](https://github.com/rustdesk/rustdesk/blob/1.2.0/README.md).
@@ -78,7 +78,7 @@ Full numbers, method and raw logs: [jetson/docs/BENCHMARK.md](jetson/docs/BENCHM
 ## Limitations
 
 - Tested on **one** Jetson Nano; most figures come from a **single** 60-second run.
-- Deployed for testing as a temporary override under `/run`. **Permanent installation and reboot behaviour are not verified.**
+- Permanent installation (see below) was verified across one reboot on one machine; behaviour across an upgrade of the official package is not verified.
 - The hardware path needs a width divisible by 8 and an even height (1920×1080, 1280×720, 1024×768 are fine; 1366×768 falls back to software encoding).
 - This is a non-Flutter build and expects the official RustDesk 1.2.0 package to be installed (it provides the `--cm` UI and the systemd service).
 - The release profile has LTO off and `codegen-units=16`, unlike upstream, because of the 4 GB memory limit.
@@ -123,6 +123,15 @@ sudo jetson/scripts/rollback-test.sh        # roll back
 ```
 
 Details and the rollback drill are in [jetson/docs/ROLLBACK.md](jetson/docs/ROLLBACK.md).
+
+### Install permanently
+
+Once a build has been tried with `switch-test.sh`, `install-permanent.sh` makes it the one `rustdesk.service` starts at every boot. It still overwrites nothing from the official package: the binary goes to `/opt/rustdesk-jetson/`, and a systemd drop-in in `/etc/systemd/system/rustdesk.service.d/` points the service at a small launcher. The launcher checks the binary's SHA-256 on every start and runs the official binary instead if it is missing or changed.
+
+```bash
+sudo jetson/scripts/install-permanent.sh target/release/rustdesk <sha256>
+sudo jetson/scripts/uninstall-permanent.sh  # back to the official binary
+```
 
 ## Tuning
 

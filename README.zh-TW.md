@@ -27,7 +27,7 @@ Jetson Nano、桌面 1920×1080、區網，與官方 1.2.0 比較：
 | 拖曳視窗時被控端指標的落後 | 18 秒且持續累積 | **10 ms** | — |
 
 > [!WARNING]
-> **使用前請先看。** 只在一台 Jetson Nano 上測過，只以暫時覆寫的方式部署（尚未驗證永久安裝），而且基底是 1.2.0，不含之後官方的安全修正。完整清單見[限制](#限制)。
+> **使用前請先看。** 只在一台 Jetson Nano 上測過，永久安裝只經過一次重開機驗證，而且基底是 1.2.0，不含之後官方的安全修正。完整清單見[限制](#限制)。
 
 > [!NOTE]
 > 與 RustDesk 官方無關，官方不提供此分支的支援。授權同上游，為 AGPL-3.0（見 [LICENCE](LICENCE)）。基於 RustDesk 1.2.0（commit `b213fd09`）；官方原本的 README 請看[上游 1.2.0](https://github.com/rustdesk/rustdesk/blob/1.2.0/README.md)。
@@ -78,7 +78,7 @@ Jetson Nano、桌面 1920×1080、區網，與官方 1.2.0 比較：
 ## 限制
 
 - 只在**一台** Jetson Nano 上測過；每組數據多為**單輪** 60 秒量測。
-- 以 `/run` 下的暫時覆寫部署測試，**尚未做永久安裝與重開機驗證**。
+- 永久安裝（見下方）只在一台機器上經過一次重開機驗證；官方套件升級後的行為未驗證。
 - 畫面寬度須為 8 的倍數、高度為偶數才走硬體（1920×1080、1280×720、1024×768 等可以；1366×768 會退回軟體編碼）。
 - 為非 Flutter 建置，需要系統已安裝官方 RustDesk 1.2.0（提供 `--cm` 介面與 systemd 服務）。
 - release 版關閉 LTO、`codegen-units=16`，與上游 profile 不同（4 GB 記憶體的限制）。
@@ -123,6 +123,15 @@ sudo jetson/scripts/rollback-test.sh        # 回復
 ```
 
 細節與回復演練記錄見 [jetson/docs/ROLLBACK.md](jetson/docs/ROLLBACK.md)。
+
+### 永久安裝
+
+用 `switch-test.sh` 試過沒問題後，`install-permanent.sh` 會讓 `rustdesk.service` 每次開機都啟動這個版本。它同樣不覆寫官方套件的任何檔案：執行檔放在 `/opt/rustdesk-jetson/`，另在 `/etc/systemd/system/rustdesk.service.d/` 加一個 drop-in，讓服務改跑一支小啟動器。啟動器每次啟動都核對執行檔的 SHA-256，檔案不見或被改過就改跑官方執行檔。
+
+```bash
+sudo jetson/scripts/install-permanent.sh target/release/rustdesk <sha256>
+sudo jetson/scripts/uninstall-permanent.sh  # 回到官方執行檔
+```
 
 ## 系統調校
 
