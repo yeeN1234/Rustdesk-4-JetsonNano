@@ -274,3 +274,14 @@ JetPack 預設的 `compton --backend glx -b` 沒有設定檔，也沒有開陰�
 xrender 後端的 FPS 與整機忙碌率和關閉 compton 相當，compton 本身只佔約 3%；glx 後端的 FPS 低約 14%，整機忙碌率高約 11 個百分點。使用者在 xrender 後端下重做同樣的拖曳，回報殘影消失，延遲可接受，畫面撕裂不明顯。因此建議由「關閉 compton」改為「改用 xrender 後端」。
 
 本次 glx 的讀值（29.1）高於上一節同樣設定的 26.0，兩次的桌面內容與開機後經過時間不同，不宜跨節比較。限制：一台機器、一種負載；glx 與關閉各只有一輪；殘影、延遲與撕裂是使用者目視，沒有儀器量測。使用者層級的自動啟動覆寫（`~/.config/autostart/nvlxde-compton.desktop`）改成 xrender 指令後，經一次重開機與重新登入確認：compton 以 `--backend xrender` 啟動。原始記錄：logs/measure-h265-1080p-ab-*.jsonl。
+
+## 介面中文缺字（2026-12-04）
+
+現象：連線管理視窗與主視窗的中文全部顯示成方塊，英文與數字正常。系統語系 zh_TW.UTF-8，已安裝 Noto Sans CJK 與 Droid Sans Fallback，fontconfig 能為中文字找到字型。
+
+定位：
+- 以使用者桌面的正常環境、以及模擬服務經 sudo 啟動的環境，各啟動一次官方 1.2.0 主視窗並截圖，兩者都是方塊，排除環境變數。
+- 以 FONTCONFIG_FILE 排除 Noto CJK、讓 fontconfig 改回傳 Droid Sans Fallback，畫面不變，表示引擎不經 fontconfig 找字。
+- libflutter_linux_gtk.so（1.2.0 與 1.5.3 的 ARM64 安裝包皆同）沒有任何 Fc* 未定義符號，內含 /usr/share/fonts/ 字串，即 Skia 的自訂目錄字型管理；它不實作逐字備援。libapp.so 內的字型清單為 Roboto、Ubuntu、Cantarell、DejaVu Sans、Liberation Sans、Arial，此機已裝的 Ubuntu、DejaVu Sans、Liberation Sans 都沒有中文字。1.2.0 與 1.5.3 的 flutter/lib 均未設定 fontFamilyFallback。
+
+修正：scripts/make-cjk-font.py 把 NotoSansCJK-Regular/Bold.ttc 中的 Noto Sans CJK TC 另存為家族名 Cantarell 的 OTF，scripts/install-cjk-font.sh 裝到 /usr/share/fonts/opentype/rustdesk-cjk/。先在使用者層級的 mount namespace 內讓官方主視窗看見這兩個檔案，中文正常顯示、英文外觀不變；正式安裝後在一般環境下重開主視窗，結果相同。連線管理視窗待使用者重連確認。RustDesk 依 zh_TW 語系選出的介面文字是簡體，與字型無關。

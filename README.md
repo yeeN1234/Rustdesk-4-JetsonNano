@@ -173,6 +173,23 @@ xrender was measured twice with the same result; glx and off once each. The abse
 
 </details>
 
+### Chinese text shows as boxes in the UI
+
+> [!TIP]
+> Also a system setting on the Jetson. The official RustDesk UI has this problem by itself; it is unrelated to this fork's changes.
+
+On Linux, RustDesk's Flutter UI scans `/usr/share/fonts` for fonts itself instead of going through fontconfig, and it has no per-character fallback. It only uses Roboto, Ubuntu, Cantarell, DejaVu Sans, Liberation Sans and Arial, none of which has CJK glyphs, so Chinese text in the main window and the connection-manager window shows as boxes even with Noto Sans CJK installed. The engine and UI code of official 1.5.3 behave the same way.
+
+The fix copies the installed Noto Sans CJK Traditional Chinese face under the family name "Cantarell" (JetPack's LXDE desktop has no real Cantarell installed). Latin text and digits still come from Ubuntu, which is earlier in the list; CJK text comes from this copy:
+
+```bash
+pip3 install --user fonttools
+python3 jetson/scripts/make-cjk-font.py ~/rustdesk-cjk-font
+sudo jetson/scripts/install-cjk-font.sh ~/rustdesk-cjk-font
+```
+
+Reopen the RustDesk main window, or reconnect so the connection-manager window restarts. Side effect: any other program that asks for the Cantarell font gets this CJK font. To remove it: `sudo rm -r /usr/share/fonts/opentype/rustdesk-cjk && sudo fc-cache -f`.
+
 ## Repository layout
 
 | Path | Contents |

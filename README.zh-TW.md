@@ -173,6 +173,23 @@ xrender 量了兩輪，結果相同；glx 與關閉各一輪。殘影消失、�
 
 </details>
 
+### 介面中文顯示成方塊
+
+> [!TIP]
+> 這也是 Jetson 上的系統設定，官方 RustDesk 介面本身就有這個問題，與本分支的修改無關。
+
+RustDesk 的 Flutter 介面在 Linux 上自己掃描 `/usr/share/fonts` 找字型，不經過 fontconfig，也沒有逐字改用其他字型的機制。它只依序使用 Roboto、Ubuntu、Cantarell、DejaVu Sans、Liberation Sans、Arial，這些都沒有中文字，所以就算裝了 Noto Sans CJK，主視窗與連線管理視窗的中文仍是方塊。官方 1.5.3 的引擎與介面程式也一樣。
+
+做法是把已安裝的 Noto Sans CJK 繁中字型複製一份並改名為「Cantarell」（JetPack 的 LXDE 桌面沒有安裝真的 Cantarell）。英文與數字仍由排在前面的 Ubuntu 字型顯示，中文改由這份字型顯示：
+
+```bash
+pip3 install --user fonttools
+python3 jetson/scripts/make-cjk-font.py ~/rustdesk-cjk-font
+sudo jetson/scripts/install-cjk-font.sh ~/rustdesk-cjk-font
+```
+
+裝好後重新開啟 RustDesk 主視窗，或斷線重連讓連線管理視窗重開。副作用：其他程式若指定 Cantarell 字型，會拿到這份中文字型。移除：`sudo rm -r /usr/share/fonts/opentype/rustdesk-cjk && sudo fc-cache -f`。
+
 ## 檔案結構
 
 | 路徑 | 內容 |
