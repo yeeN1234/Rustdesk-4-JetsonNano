@@ -36,6 +36,33 @@ H.264, H.265 and hardware VP8 measured back to back gave similar FPS (24.6 / 26.
 
 Full numbers, method and raw logs: [jetson/docs/BENCHMARK.md](jetson/docs/BENCHMARK.md), [jetson/docs/FINAL_REPORT.md](jetson/docs/FINAL_REPORT.md), `jetson/logs/` (documents are in Traditional Chinese).
 
+## Recommended system setting: turn off compton
+
+This is a setting on the Jetson, not part of the RustDesk code, so cloning this fork does not apply it. The stock LXDE desktop on JetPack starts the `compton` compositor (window shadows, transparency, fades). On the Nano it costs more than any codec choice gains:
+
+| 1080p, H.265 hardware, same session | compton on | compton off |
+|---|---:|---:|
+| FPS | 26.0 | 34.1 |
+| Whole-machine CPU busy | 48.9% | 37.3% |
+| Xorg CPU (100% = one core) | 47% | 31% |
+| compton CPU | 24% | 0 |
+
+To turn it off for the current user without touching system files:
+
+```bash
+mkdir -p ~/.config/autostart
+cat > ~/.config/autostart/nvlxde-compton.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Compton (X Compositor)
+Exec=compton --backend glx -b
+Hidden=true
+EOF
+pkill -x compton
+```
+
+Delete that file and log in again (or run `compton --backend glx -b`) to restore it. You lose shadows and transparency; windows and applications behave the same. There is one set of FPS readings per state; latency and tearing with compton off were not measured, and the autostart override has not yet been checked across a re-login. Details: [jetson/docs/BENCHMARK.md](jetson/docs/BENCHMARK.md).
+
 ## Limitations (read first)
 
 - Tested on **one** Jetson Nano; most figures come from a **single** 60-second run.
