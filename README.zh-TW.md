@@ -113,3 +113,7 @@ sudo jetson/scripts/rollback-test.sh        # 回復
 - `jetson/patches/`：同一批改動的補丁檔，可套在乾淨的官方 1.2.0 上（順序：`jetson-vp8` → `jetson-h26x` → `mouse-coalesce`）
 - `jetson/logs/`：量測原始記錄
 - `CHANGELOG.md`、`VERSION`：本分支自己的修改紀錄與版本號（與上游的 1.2.0 無關）
+
+## 星星數變化
+
+[![Star History Chart](https://api.star-history.com/svg?repos=yeeN1234/rustdesk-jetson-nano&type=Date)](https://star-history.com/#yeeN1234/rustdesk-jetson-nano&Date)

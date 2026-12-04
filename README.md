@@ -114,3 +114,7 @@ Details and the rollback drill are in [jetson/docs/ROLLBACK.md](jetson/docs/ROLL
 - `jetson/patches/`: the same changes as patch files for a clean official 1.2.0 tree (order: `jetson-vp8` → `jetson-h26x` → `mouse-coalesce`)
 - `jetson/logs/`: raw measurement logs
 - `CHANGELOG.md`, `VERSION`: this fork's own changelog and version number (unrelated to upstream's 1.2.0)
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=yeeN1234/rustdesk-jetson-nano&type=Date)](https://star-history.com/#yeeN1234/rustdesk-jetson-nano&Date)
