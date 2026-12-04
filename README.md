@@ -51,6 +51,7 @@ Jetson Nano, 1920×1080 desktop, LAN, compared against the official 1.2.0 build:
 | **Pointer-move coalescing** | `src/server/connection.rs` | Only the newest of consecutive queued pointer moves is injected; buttons and wheel keep their order | `RUSTDESK_MOUSE_COALESCE=0` |
 | **`--cm` executable override** | `src/platform/linux.rs` | `RUSTDESK_CM_EXE` points at the official 1.2.0 binary, because this build has no Flutter / Sciter UI | — |
 | **`--cm` runs with the user's HOME** | `src/platform/linux.rs` | The connection manager is started with `sudo -H`; Ubuntu 18.04's sudo otherwise keeps `HOME=/root`, so it could not read the user's settings (such as the UI language) | — |
+| **Animated cursors** | `src/platform/linux.rs` | Busy pointers, such as the arrow-and-spinner shown while an app starts, are read frame by frame from the cursor theme through libXcursor and animated on the client. XFixes reports them as a blank 1×1 image, which made the pointer vanish; if the theme lookup fails the previous shape is kept | — |
 
 - Everything is behind the `scrap/jetson-vp8` cargo feature and only compiled on aarch64 Linux.
 - The client needs no changes; verified with the stock Windows RustDesk 1.5.3 client.
@@ -197,7 +198,7 @@ Reopen the RustDesk main window, or reconnect so the connection-manager window r
 |---|---|
 | `jetson/docs/` | Benchmark, build, rollback, research and acceptance report (Traditional Chinese) |
 | `jetson/scripts/` | Build, switch / rollback, measurement and latency probes |
-| `jetson/patches/` | The same changes as patch files for a clean official 1.2.0 tree (order: `jetson-vp8` → `jetson-h26x` → `mouse-coalesce` → `cm-home`) |
+| `jetson/patches/` | The same changes as patch files for a clean official 1.2.0 tree (order: `jetson-vp8` → `jetson-h26x` → `mouse-coalesce` → `cm-home` → `cursor-anim`) |
 | `jetson/logs/` | Raw measurement logs |
 | `CHANGELOG.md`, `VERSION` | This fork's own changelog and version number (unrelated to upstream's 1.2.0) |
 

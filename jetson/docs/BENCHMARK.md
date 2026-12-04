@@ -291,3 +291,11 @@ xrender 後端的 FPS 與整機忙碌率和關閉 compton 相當，compton 本�
 現象：使用者設定檔加入 `lang = 'zh-tw'` 後，主視窗是繁體，連線管理視窗仍是簡體。--cm 程序的環境為 HOME=/root（Ubuntu 18.04 的 sudo 1.8.21 沿用服務的 HOME），以使用者身分執行時讀不到 /root/.config/rustdesk，只好依語系自行判斷。另：開著的主視窗關閉時會把記憶體中的設定整份寫回，蓋掉期間對設定檔的修改，修改前要先關閉主視窗。
 
 修正：patches/cm-home.patch 讓 run_as_user 啟動 --cm 時加 `sudo -H`。0f62dc28 永久安裝後重連，--cm 程序為 `sudo -H ... --cm`、環境 HOME 為使用者家目錄，使用者確認連線管理視窗為繁體。
+
+## 開程式時遠端滑鼠消失（2026-12-04，0.1.2）
+
+現象：使用者錄影中，Jetson 負載升高時遠端畫面的滑鼠會消失一下。在 Jetson 上每 20 ms 以 XFixesGetCursorImage 記錄游標，使用者連續開啟 Chromium，每次點下後都記到 `serial=0 1x1 opaque=0 name=left_ptr_watch`，約 1.5 秒後換回 `serial=5 24x24 name=left_ptr`。DMZ-White 主題的 left_ptr_watch（忙碌的箭頭加轉圈）是動畫游標，X 伺服器對 XFixes 只回報動畫的容器游標：serial 0、1×1、全透明。RustDesk 把它當成新游標送出，客戶端就畫出一個看不見的游標。負載升高與滑鼠消失同時出現，是因為兩者都來自開程式；Jetson 本機螢幕上的轉圈游標正常。上游 1.5.3 的 X11 get_cursor 寫法相同。
+
+修正：patches/cursor-anim.patch。serial 為 0 時，依 XFixes 給的游標名稱，以執行時載入的 libXcursor 從目前的游標主題讀出各格（XcursorGetTheme／XcursorGetDefaultSize 在此機為 DMZ-White、18；left_ptr_watch 為 31 格、每格 30 ms、24×24，熱點 6,4），依游標出現後經過的時間選格，以 2^52 以上的合成 id 送出，客戶端照常快取。每個游標名稱只讀一次主題檔；讀不到時保留前一個游標形狀，不再送出透明游標。
+
+驗證：c8dc6c02 永久安裝後，使用者重連並反覆開啟 Chromium，確認遠端顯示箭頭加轉圈，滑鼠不再消失。限制：只在一台機器、DMZ-White 主題上驗證；動畫的實際格率受游標輪詢週期（33 ms）限制；沒有 libXcursor 或主題中沒有該名稱時的退回路徑沒有實測。

@@ -4,13 +4,14 @@ pub use hbb_common::platform::linux::*;
 use hbb_common::{
     allow_err, bail,
     config::Config,
-    libc::{c_char, c_int, c_long, c_void},
+    libc::{c_char, c_int, c_long, c_ulong, c_void},
     log,
     message_proto::Resolution,
     regex::{Captures, Regex},
 };
 use std::{
     cell::RefCell,
+    collections::HashMap,
     io::Write,
     path::{Path, PathBuf},
     process::{Child, Command},
@@ -67,6 +68,155 @@ pub struct xcb_xfixes_get_cursor_image {
     pub yhot: u16,
     pub cursor_serial: c_long,
     pub pixels: *const c_long,
+    pub atom: c_ulong,
+    pub name: *const c_char,
+}
+
+// /usr/include/X11/Xcursor/Xcursor.h. libXcursor is opened at run time, so a
+// system without it still runs; it just cannot show animated cursors.
+#[allow(dead_code)]
+#[repr(C)]
+struct XcursorImage {
+    version: u32,
+    size: u32,
+    width: u32,
+    height: u32,
+    xhot: u32,
+    yhot: u32,
+    delay: u32,
+    pixels: *const u32,
+}
+
+#[allow(dead_code)]
+#[repr(C)]
+struct XcursorImages {
+    nimage: c_int,
+    images: *const *const XcursorImage,
+    name: *const c_char,
+}
+
+// Ids of animated cursor frames. X cursor serials are 32 bits, so they never
+// reach this bit, and the ids stay below 2^53 for clients that keep them in a
+// double.
+const ANIM_CURSOR_ID: u64 = 1 << 52;
+
+// Frames (and their delays in ms) of animated cursors, by cursor name atom;
+// None when the name could not be loaded from the cursor theme.
+type AnimFrames = Vec<(CursorData, u64)>;
+
+thread_local! {
+    static ANIM_CURSORS: RefCell<HashMap<c_ulong, Option<AnimFrames>>> = RefCell::new(HashMap::new());
+    static ANIM_SHOWN: RefCell<Option<(c_ulong, Instant)>> = RefCell::new(None);
+}
+
+// Converts the premultiplied ARGB pixels of X cursors to RGBA bytes.
+fn argb_to_rgba(pixels: impl Iterator<Item = u32>, len: usize) -> Vec<u8> {
+    let mut colors = vec![0_u8; len * 4];
+    for (k, p) in pixels.enumerate() {
+        let a = (p >> 24) & 0xff;
+        if a == 0 {
+            continue;
+        }
+        colors[k * 4] = (p >> 16) as u8;
+        colors[k * 4 + 1] = (p >> 8) as u8;
+        colors[k * 4 + 2] = p as u8;
+        colors[k * 4 + 3] = a as u8;
+    }
+    colors
+}
+
+unsafe fn load_anim_cursor(dpy: *mut c_void, name: *const c_char, atom: c_ulong) -> Option<AnimFrames> {
+    let lib = libloading::Library::new("libXcursor.so.1").ok()?;
+    let get_theme: libloading::Symbol<unsafe extern "C" fn(*mut c_void) -> *const c_char> =
+        lib.get(b"XcursorGetTheme\0").ok()?;
+    let get_size: libloading::Symbol<unsafe extern "C" fn(*mut c_void) -> c_int> =
+        lib.get(b"XcursorGetDefaultSize\0").ok()?;
+    let load: libloading::Symbol<
+        unsafe extern "C" fn(*const c_char, *const c_char, c_int) -> *mut XcursorImages,
+    > = lib.get(b"XcursorLibraryLoadImages\0").ok()?;
+    let destroy: libloading::Symbol<unsafe extern "C" fn(*mut XcursorImages)> =
+        lib.get(b"XcursorImagesDestroy\0").ok()?;
+    let images = load(name, get_theme(dpy), get_size(dpy));
+    if images.is_null() {
+        return None;
+    }
+    let n = ((*images).nimage.max(0) as usize).min(256);
+    let mut frames = Vec::with_capacity(n);
+    for i in 0..n {
+        let im = *(*images).images.add(i);
+        if im.is_null() || (*im).pixels.is_null() {
+            continue;
+        }
+        let len = ((*im).width * (*im).height) as usize;
+        let pixels = std::slice::from_raw_parts((*im).pixels, len);
+        let mut cd: CursorData = Default::default();
+        cd.id = ANIM_CURSOR_ID | ((atom as u64 & 0xffff_ffff) << 8) | i as u64;
+        cd.hotx = (*im).xhot as _;
+        cd.hoty = (*im).yhot as _;
+        cd.width = (*im).width as _;
+        cd.height = (*im).height as _;
+        cd.colors = argb_to_rgba(pixels.iter().copied(), len).into();
+        frames.push((cd, (*im).delay.max(1) as u64));
+    }
+    destroy(images);
+    if frames.is_empty() {
+        None
+    } else {
+        Some(frames)
+    }
+}
+
+// The id of the frame of the animated cursor `atom` to show now, counting from
+// when it appeared; None if it cannot be loaded.
+unsafe fn anim_cursor_frame(dpy: *mut c_void, name: *const c_char, atom: c_ulong) -> Option<u64> {
+    if atom == 0 || name.is_null() {
+        return None;
+    }
+    ANIM_CURSORS.with(|m| {
+        let mut m = m.borrow_mut();
+        let frames = m.entry(atom).or_insert_with(|| {
+            let frames = load_anim_cursor(dpy, name, atom);
+            let name = std::ffi::CStr::from_ptr(name).to_string_lossy();
+            match &frames {
+                Some(f) => log::info!("animated cursor {}: {} frames", name, f.len()),
+                None => log::info!("animated cursor {}: not found in the cursor theme", name),
+            }
+            frames
+        });
+        let frames = frames.as_ref()?;
+        let since = ANIM_SHOWN.with(|s| {
+            let mut s = s.borrow_mut();
+            let shown = *s;
+            match shown {
+                Some((a, t)) if a == atom => t,
+                _ => {
+                    let t = Instant::now();
+                    *s = Some((atom, t));
+                    t
+                }
+            }
+        });
+        let total: u64 = frames.iter().map(|f| f.1).sum();
+        let mut t = since.elapsed().as_millis() as u64 % total.max(1);
+        for (cd, delay) in frames {
+            if t < *delay {
+                return Some(cd.id);
+            }
+            t -= delay;
+        }
+        Some(frames[0].0.id)
+    })
+}
+
+fn anim_cursor_data(hcursor: u64) -> Option<CursorData> {
+    ANIM_CURSORS.with(|m| {
+        m.borrow()
+            .values()
+            .flatten()
+            .flat_map(|f| f.iter())
+            .find(|f| f.0.id == hcursor)
+            .map(|f| f.0.clone())
+    })
 }
 
 #[inline]
@@ -102,7 +252,19 @@ pub fn get_cursor() -> ResultType<Option<u64>> {
                 unsafe {
                     let img = XFixesGetCursorImage(*d);
                     if !img.is_null() {
-                        res = Some((*img).cursor_serial as u64);
+                        // While an animated cursor is shown (e.g. the busy
+                        // "left_ptr_watch" of DMZ-White during app launch),
+                        // XFixes reports the animation's container cursor:
+                        // serial 0, a 1x1 fully transparent image. Sending it
+                        // makes the pointer vanish on the client. Load the
+                        // frames by name from the cursor theme instead, and
+                        // keep the previous shape if that fails.
+                        if (*img).cursor_serial != 0 {
+                            ANIM_SHOWN.with(|s| *s.borrow_mut() = None);
+                            res = Some((*img).cursor_serial as u64);
+                        } else {
+                            res = anim_cursor_frame(*d, (*img).name, (*img).atom);
+                        }
                         XFree(img as _);
                     }
                 }
@@ -113,6 +275,12 @@ pub fn get_cursor() -> ResultType<Option<u64>> {
 }
 
 pub fn get_cursor_data(hcursor: u64) -> ResultType<CursorData> {
+    if hcursor & ANIM_CURSOR_ID != 0 {
+        return match anim_cursor_data(hcursor) {
+            Some(cd) => Ok(cd),
+            None => bail!("Failed to get animated cursor frame {}", hcursor),
+        };
+    }
     let mut res = None;
     DISPLAY.with(|conn| {
         if let Ok(ref mut d) = conn.try_borrow_mut() {
