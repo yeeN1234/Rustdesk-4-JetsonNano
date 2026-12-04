@@ -64,7 +64,7 @@ pkill -x compton; compton --backend xrender -b
 
 完全關閉 compton 的 FPS 相同，但把其他視窗拖過 RustDesk 自己的連線管理視窗時，會留下殘影直到停手：沒有合成器時，被露出的區域要由那個視窗自己重畫，而它跟不上。改用 xrender 後殘影消失。
 
-xrender 量了兩輪，結果相同；glx 與關閉各一輪。殘影消失、延遲與畫面撕裂是目視判斷，沒有量測。覆寫檔先前以「停用」的寫法經過重開機與重新登入驗證，改成 xrender 指令後尚未再驗證一次。細節見 [jetson/docs/BENCHMARK.md](jetson/docs/BENCHMARK.md)。
+xrender 量了兩輪，結果相同；glx 與關閉各一輪。殘影消失、延遲與畫面撕裂是目視判斷，沒有量測。覆寫檔已經過重開機與重新登入驗證：compton 以 xrender 後端啟動。細節見 [jetson/docs/BENCHMARK.md](jetson/docs/BENCHMARK.md)。
 
 ## 限制（請先看）
 

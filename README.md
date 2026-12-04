@@ -65,7 +65,7 @@ Delete that file and log in again to return to the stock setting.
 
 Turning compton off entirely gives the same FPS, but then a window dragged across RustDesk's own connection-manager window leaves trails until you stop: without a compositor that window has to repaint the uncovered area itself and cannot keep up. With xrender the trails are gone.
 
-xrender was measured twice with the same result; glx and off once each. The absence of trails, the latency and the tearing were judged by eye, not measured. The override file was checked across a reboot and re-login in its earlier "disabled" form, not yet with the xrender command. Details: [jetson/docs/BENCHMARK.md](jetson/docs/BENCHMARK.md).
+xrender was measured twice with the same result; glx and off once each. The absence of trails, the latency and the tearing were judged by eye, not measured. The override file was checked across a reboot and re-login: compton came up with the xrender backend. Details: [jetson/docs/BENCHMARK.md](jetson/docs/BENCHMARK.md).
 
 ## Limitations (read first)
 

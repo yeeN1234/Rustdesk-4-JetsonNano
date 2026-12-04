@@ -273,4 +273,4 @@ JetPack 預設的 `compton --backend glx -b` 沒有設定檔，也沒有開陰�
 
 xrender 後端的 FPS 與整機忙碌率和關閉 compton 相當，compton 本身只佔約 3%；glx 後端的 FPS 低約 14%，整機忙碌率高約 11 個百分點。使用者在 xrender 後端下重做同樣的拖曳，回報殘影消失，延遲可接受，畫面撕裂不明顯。因此建議由「關閉 compton」改為「改用 xrender 後端」。
 
-本次 glx 的讀值（29.1）高於上一節同樣設定的 26.0，兩次的桌面內容與開機後經過時間不同，不宜跨節比較。限制：一台機器、一種負載；glx 與關閉各只有一輪；殘影、延遲與撕裂是使用者目視，沒有儀器量測。使用者層級的自動啟動覆寫（`~/.config/autostart/nvlxde-compton.desktop`）先前以 `Hidden=true` 的形式經重開機與重新登入確認有效；改成 xrender 指令後尚未再經過一次重新登入驗證。原始記錄：logs/measure-h265-1080p-ab-*.jsonl。
+本次 glx 的讀值（29.1）高於上一節同樣設定的 26.0，兩次的桌面內容與開機後經過時間不同，不宜跨節比較。限制：一台機器、一種負載；glx 與關閉各只有一輪；殘影、延遲與撕裂是使用者目視，沒有儀器量測。使用者層級的自動啟動覆寫（`~/.config/autostart/nvlxde-compton.desktop`）改成 xrender 指令後，經一次重開機與重新登入確認：compton 以 `--backend xrender` 啟動。原始記錄：logs/measure-h265-1080p-ab-*.jsonl。
