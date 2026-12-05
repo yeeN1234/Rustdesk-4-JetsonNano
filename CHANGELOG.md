@@ -27,6 +27,7 @@
 ## 0.1.2（RustDesk 1.2.0）— 2026-12-04
 
 - 修正：開程式時桌面換成動畫的忙碌游標（箭頭加轉圈），XFixes 只回報 1×1 全透明影像，遠端滑鼠因此消失約 1.5 秒。改由 libXcursor 從游標主題逐格讀出，在客戶端照樣轉；讀不到時保留前一個游標（patches/cursor-anim.patch）。
+- 新增（2026-12-05）：`build-deb.sh` 照官方 1.2.0 CI 的做法在 Nano 上連同 Flutter 介面編出可直接安裝的 `.deb`（Release `v0.1.2`）。現在放在 `jetson/archive-1.2.0/scripts/`。
 
 ## 0.1.1（RustDesk 1.2.0）— 2026-12-04
 
