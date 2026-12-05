@@ -2,13 +2,14 @@
 
 # RustDesk for Jetson Nano
 
-**Smooth, hardware-accelerated remote control of your Jetson Nano**<br>
-Tegra hardware VP8 / H.264 / H.265 encoding · no more pointer lag while dragging
+**Official RustDesk 1.5.3, running on the Jetson Nano with Tegra hardware encoding**<br>
+One `.deb` to install · hardware VP8 / H.264 / H.265 · no more pointer lag while dragging
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENCE)
 [![Platform: Jetson Nano](https://img.shields.io/badge/platform-Jetson%20Nano-76B900?logo=nvidia&logoColor=white)](#measured-results)
-[![JetPack 4.6.6](https://img.shields.io/badge/JetPack-4.6.6-76B900)](#measured-results)
-[![Upstream: RustDesk 1.2.0](https://img.shields.io/badge/upstream-RustDesk%201.2.0-orange?logo=rust)](https://github.com/rustdesk/rustdesk/tree/1.2.0)
+[![L4T R32.7](https://img.shields.io/badge/L4T-R32.7%20(Ubuntu%2018.04)-76B900)](#measured-results)
+[![Upstream: RustDesk 1.5.3](https://img.shields.io/badge/upstream-RustDesk%201.5.3-orange?logo=rust)](https://github.com/rustdesk/rustdesk/tree/1.5.3)
+[![Release](https://img.shields.io/github/v/release/yeeN1234/Rustdesk-4-JetsonNano?include_prereleases)](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases)
 [![GitHub stars](https://img.shields.io/github/stars/yeeN1234/Rustdesk-4-JetsonNano?style=flat&logo=github)](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/stargazers)
 
 **English** · [繁體中文](README.zh-TW.md)
@@ -17,20 +18,25 @@ Tegra hardware VP8 / H.264 / H.265 encoding · no more pointer lag while draggin
 
 ## Highlights
 
-Jetson Nano, 1920×1080 desktop, LAN, compared against the official 1.2.0 build:
+- The official RustDesk 1.5.3 arm64 package **does not work** on the Jetson Nano (L4T R32.7, Ubuntu 18.04, GLIBC 2.27):
+  it depends on `gstreamer1.0-pipewire`, which 18.04 does not have, and even when forced in, `librustdesk.so` fails to load with `undefined symbol: fcntl64`.
+- This project rebuilds `librustdesk.so` on the Nano, adds Tegra hardware encoding, keeps the official 1.5.3 user interface, and ships it as an installable `.deb`.
+- 1080p with a 60 Hz animated workload:
 
-| | Official 1.2.0 | This fork | Change |
+| Codec (chosen in the client) | Client FPS | RustDesk process CPU (100% = one core) | Host CPU |
 |---|---:|---:|---:|
-| FPS (60 Hz animated workload) | 20.6 | **28.0** | +36% |
-| RustDesk `--server` CPU (100% = one core) | 120.8% | **41.2%** | −66% |
-| Click-to-display latency (median) | 114 ms | **81 ms** | −29% |
-| Host pointer lag while dragging a window | 18 s and growing | **10 ms** | — |
+| **H.265 hardware** (picked by "Auto") | **28–30** | **42%** | 45% |
+| **H.264 hardware** | **29** | **42%** | 45% |
+| **VP8 hardware** | **28–29** | **42%** | 44–45% |
+| VP9 software | 6–7 | 96% | 52% |
+| AV1 software | 8–9 | 94% | 51% |
 
 > [!WARNING]
-> **Read before using it.** Tested on a single Jetson Nano and based on 1.2.0, so later upstream security fixes are missing. Full list: [Limitations](#limitations).
+> **Read before using it.** Tested on a single Jetson Nano. Full list: [Limitations](#limitations).
 
 > [!NOTE]
-> Not affiliated with or supported by RustDesk. Licensed under AGPL-3.0, same as upstream (see [LICENCE](LICENCE)). Forked from RustDesk 1.2.0 (commit `b213fd09`); for the original README, see [upstream at 1.2.0](https://github.com/rustdesk/rustdesk/blob/1.2.0/README.md).
+> Not affiliated with or supported by RustDesk. Licensed under AGPL-3.0, same as upstream (see [LICENCE](LICENCE)).
+> Based on RustDesk 1.5.3; for the original README, see [upstream at 1.5.3](https://github.com/rustdesk/rustdesk/blob/1.5.3/README.md).
 
 ## Contents
 
@@ -38,149 +44,89 @@ Jetson Nano, 1920×1080 desktop, LAN, compared against the official 1.2.0 build:
 - [What changed](#what-changed)
 - [Measured results](#measured-results)
 - [Limitations](#limitations)
-- [Build](#build)
-- [Try it and roll back](#try-it-and-roll-back)
-- [Tuning: compton xrender backend](#tuning)
+- [Build from source](#build-from-source)
+- [Tuning](#tuning)
 - [Repository layout](#repository-layout)
+- [Versioning](#versioning)
 
 ## Install
 
-Download the `.deb` from the [latest release](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/latest) and install it with apt. It is the complete RustDesk with its own UI; nothing else has to be installed first.
+Download `rustdesk-<version>-jetson-arm64.deb` from [Releases](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases), then on the Nano:
 
 ```bash
-wget https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/download/v0.1.2/rustdesk-jetson-nano_1.2.0+jetson0.1.2_arm64.deb
-sudo apt install ./rustdesk-jetson-nano_1.2.0+jetson0.1.2_arm64.deb
+sudo apt install ./rustdesk-1.5.3-nano.0.2.1-jetson-arm64.deb
 ```
 
-- Needs JetPack 4.6.x with an X11 desktop. Hardware encoding uses `nvidia-l4t-gstreamer`, which JetPack already has.
-- If the official RustDesk 1.2.0 is installed, this upgrades it in place: the ID, password, self-hosted server and key are kept.
-- If you used `install-permanent.sh` before, run `sudo jetson/scripts/uninstall-permanent.sh` first; otherwise the service keeps starting the old binary.
+- The package is named `rustdesk`, like the official one, and replaces it; your ID, password and server settings are kept.
+- The `rustdesk` system service is enabled and started, so it runs at every boot.
+- All dependencies ship with the stock L4T image, so it installs offline.
+- Remove with `sudo apt remove rustdesk` (`purge` also deletes `/root/.config/rustdesk`).
 
-To go back to the official 1.2.0:
+> [!IMPORTANT]
+> If you used `install-permanent.sh` from this project's old 1.2.0 line, remove its systemd drop-in first, or the service keeps starting the old binary:
+> `sudo rm /etc/systemd/system/rustdesk.service.d/jetson.conf && sudo systemctl daemon-reload`
+
+A self-hosted server and a permanent password can be set in the UI or from the command line:
 
 ```bash
-wget https://github.com/rustdesk/rustdesk/releases/download/1.2.0/rustdesk-1.2.0-aarch64.deb
-sudo apt install --allow-downgrades ./rustdesk-1.2.0-aarch64.deb
+sudo rustdesk --option custom-rendezvous-server <your-server>
+sudo rustdesk --option key <server-public-key>
+sudo rustdesk --password <permanent-password>
 ```
 
 ## What changed
 
 | Change | Where | Notes | Disable with |
 |---|---|---|---|
-| **Hardware VP8** | `libs/scrap/src/common/jetson_vp8.rs` | `nvv4l2vp8enc`; falls back to libvpx on failure | `RUSTDESK_JETSON_VP8=0` |
-| **Hardware H.264 / H.265** | `libs/scrap/src/common/jetson_h26x.rs`, `codec.rs` | `nvv4l2h264enc` / `nvv4l2h265enc`; H264 and H265 appear in the client's codec menu; bitrate changes apply at runtime; falls back to VP8 on failure | `RUSTDESK_JETSON_H26X=0` |
-| **Pointer-move coalescing** | `src/server/connection.rs` | Only the newest of consecutive queued pointer moves is injected; buttons and wheel keep their order | `RUSTDESK_MOUSE_COALESCE=0` |
-| **`--cm` executable override** | `src/platform/linux.rs` | `RUSTDESK_CM_EXE` points the UI-less binary from `build-release.sh` at the official 1.2.0 UI. Unset, as in the `.deb`, RustDesk uses its own UI | — |
+| **Hardware VP8 / H.264 / H.265** | `libs/scrap/src/common/jetson.rs`, `codec.rs`, `src/server/video_service.rs` | GStreamer `nvv4l2vp8enc` / `nvv4l2h264enc` / `nvv4l2h265enc`. H264 and H265 appear in the client's codec menu and "Auto" picks H.265; codecs can be switched and bitrate changed during a session | `RUSTDESK_JETSON_VP8=0`, `RUSTDESK_JETSON_H26X=0` |
+| **Fallback on errors** | same | If H.264 / H.265 fails to start or encode, hardware VP8 takes over and H.264 / H.265 are no longer offered until the process restarts; if hardware VP8 fails, libvpx takes over | — |
+| **Pointer-move coalescing** | `src/server/connection.rs` | Only the newest of consecutive queued pointer moves is injected; buttons and wheel keep their order. Fixes the remote pointer falling further and further behind while dragging a window | `RUSTDESK_MOUSE_COALESCE=0` |
+| **Animated cursors** | `src/platform/linux.rs` | Busy pointers (the arrow-and-spinner shown while an app starts) are read frame by frame from the cursor theme through libXcursor. XFixes reports them as a blank 1×1 image, which made the pointer vanish | — |
 | **`--cm` runs with the user's HOME** | `src/platform/linux.rs` | The connection manager is started with `sudo -H`; Ubuntu 18.04's sudo otherwise keeps `HOME=/root`, so it could not read the user's settings (such as the UI language) | — |
-| **Animated cursors** | `src/platform/linux.rs` | Busy pointers, such as the arrow-and-spinner shown while an app starts, are read frame by frame from the cursor theme through libXcursor and animated on the client. XFixes reports them as a blank 1×1 image, which made the pointer vanish; if the theme lookup fails the previous shape is kept | — |
+| **`.deb` dependencies** | `jetson/scripts/build-deb.sh` | Only `librustdesk.so` of the official package is replaced; `gstreamer1.0-pipewire` (missing on 18.04) and the unused `curl` are dropped | — |
 
-- Everything is behind the `scrap/jetson-vp8` cargo feature and only compiled on aarch64 Linux.
-- The client needs no changes; verified with the stock Windows RustDesk 1.5.3 client.
-- "Auto" still picks VP8; H264 / H265 must be selected in the client.
+- Hardware encoding is behind the `jetson` cargo feature. Without the L4T GStreamer encoders it falls back to software encoding.
+- The disable switches are mainly for testing. For the system service they have to be set in the service environment (`sudo systemctl edit rustdesk`); that has not been tested with this version.
+- The client needs no changes; verified with the official Windows RustDesk 1.5.3 client.
 
 ## Measured results
 
-**Test machine:** Jetson Nano Developer Kit (Tegra210, 4 GB) · Ubuntu 18.04 · JetPack 4.6.6 (L4T R32.7.6) · GLIBC 2.27 · LAN · 1920×1080 desktop
+**Test machine:** Jetson Nano (Tegra210, 4 GB) · L4T R32.7.1 · Ubuntu 18.04 (Unity desktop) · 1920×1080 · LAN · official Windows 1.5.3 client
 
-| 1080p, 60 Hz animated workload | Official 1.2.0 | This fork (hardware VP8) |
-|---|---:|---:|
-| FPS | 20.6 | **28.0** |
-| RustDesk `--server` CPU (100% = one core) | 120.8% | **41.2%** |
-| Whole-machine CPU busy | 65.5% | **47.0%** |
-| Click-to-display latency (median) | 114 ms | **81 ms** |
+**Method:** a 60 Hz animated workload on the desktop (`jetson/scripts/desktop-workload.py`), sampled with tegrastats for 100 s (`jetson/scripts/measure.sh`); client FPS read from the quality monitor. One run per codec.
 
-| Dragging a window by hand | Official 1.2.0 | This fork |
-|---|---:|---:|
-| Host pointer lagging behind the client cursor | keeps growing: 18 s behind after a 16 s drag | **10 ms** median |
+| Codec | Server encode time per frame | Client FPS | Process CPU | Host CPU | Bandwidth |
+|---|---:|---:|---:|---:|---:|
+| H.265 hardware | 13.8 ms | 28–30 | 42.4% | 44.7% | ~400 kB/s |
+| H.264 hardware | 13.3 ms | 29 | 42.4% | 45.0% | ~450 kB/s |
+| VP8 hardware | 15.9 ms | 28–29 | 41.6–42.0% | 44.1–44.8% | ~360–400 kB/s |
+| VP9 software | — | 6–7 | 95.5% | 51.7% | — |
+| AV1 software | — | 8–9 | 93.5% | 50.8% | ~50 kB/s |
 
-- **Codecs:** H.264, H.265 and hardware VP8 measured back to back gave similar FPS (24.6 / 26.0 / 27.0) and the same CPU use; the differences are within single-run noise.
-- **720p:** the official build already reaches 25.6 FPS, so hardware encoding only lowers CPU there (81.5% → 21.9%), not FPS.
-
-Full numbers, method and raw logs: [jetson/docs/BENCHMARK.md](jetson/docs/BENCHMARK.md), [jetson/docs/FINAL_REPORT.md](jetson/docs/FINAL_REPORT.md), `jetson/logs/` (documents are in Traditional Chinese).
+- **About 30 fps is a server-side ceiling, not a client setting.** With the client's custom FPS raised to 65, H.265 still runs at 28–31 fps: capture, conversion and waiting for the hardware encoder (~14 ms) run one after another, about 33 ms per frame.
+- **Features tested by hand:** keyboard input character by character (all shifted symbols), clipboard both ways (including Chinese text), file transfer both ways (8 MB random files, sha256 match), switching codecs during a session, busy-cursor display. The audio service starts and captures, but nobody listened to it.
+- Measurements and drag-latency data of the old 1.2.0 line are in [`jetson/archive-1.2.0/docs/BENCHMARK.md`](jetson/archive-1.2.0/docs/BENCHMARK.md): against official 1.2.0, FPS 20.6 → 28.0, `--server` CPU 120.8% → 41.2%, pointer lag while dragging 18 s → 10 ms.
 
 ## Limitations
 
-- Tested on **one** Jetson Nano; most figures come from a **single** 60-second run.
-- The hardware path needs a width divisible by 8 and an even height (1920×1080, 1280×720, 1024×768 are fine; 1366×768 falls back to software encoding).
-- The `.deb` has been installed only by upgrading over the official 1.2.0 on the test Nano; a fresh install on a clean system and a live remote session with it have not been tried yet. The figures above come from the earlier UI-less builds of the same code.
-- The binary from `build-release.sh` has no UI and expects the official RustDesk 1.2.0 package to be installed (it provides the `--cm` UI and the systemd service). The `.deb` does not need it.
-- The release profile has LTO off and `codegen-units=16`, unlike upstream, because of the 4 GB memory limit.
-- On this machine the X server only exposes about half of the application's redraw rate to screen capture. That is a capture-side ceiling this fork does not improve.
-- Not measured: end-to-end latency of H.264 / H.265, client decoding load, image quality comparison, long-session stability, power draw.
-- Based on 1.2.0, so later upstream features and security fixes are missing. Newer official ARM64 packages do not load on GLIBC 2.27; see [jetson/docs/RESEARCH.md](jetson/docs/RESEARCH.md).
+- Tested on **one** Jetson Nano; every figure is a **single** run.
+- L4T R32 (Ubuntu 18.04, X11) only. No Wayland capture (18.04 lacks the PipeWire packages it needs).
+- Hardware encoding needs a width that is a multiple of 8 and an even height (1920×1080, 1280×720, 1024×768 work; 1366×768 falls back to software).
+- The server-side ceiling of about 30 fps, see above.
+- The release profile disables LTO and uses `codegen-units=16`, unlike upstream (4 GB of memory).
+- Not verified: running as the system service after installing the `.deb` (the figures and feature tests above come from running it directly as the desktop user; for the package itself it is confirmed that it needs no extra downloads, that every library resolves after unpacking and that the program starts), connecting at the login screen (before anyone logs in), reconnecting after a reboot, hardware-failure fallback during a client session (tested at the encoder level, see [BUILD-1.5.3.md](jetson/BUILD-1.5.3.md)). Not measured: end-to-end latency, client decoding load, image quality, long-term stability, power.
 
-## Build
+## Build from source
 
-> [!IMPORTANT]
-> Built natively on the Jetson Nano, and not a one-command build. A private toolchain has to be prepared first: Rust 1.72.1, vcpkg builds of libvpx / libyuv / libaom / opus, libclang 10, and a few dozen unpacked Ubuntu development packages. Steps are in [jetson/docs/BUILD.md](jetson/docs/BUILD.md), the package list in `jetson/build-debs.txt`.
-
-With that toolchain, two builds are available:
-
-| Script | Produces | Time on a Nano 4 GB |
-|---|---|---|
-| `build-deb.sh` | The installable `.deb` with the Flutter UI, as on the Releases page. Follows the official 1.2.0 CI (flutter-elinux at the same commit, Flutter 3.10.1, flutter_rust_bridge 1.75.3); the system packages it needs are listed at the top of the script | about 1.5 hours the first time |
-| `build-release.sh` | Only the `rustdesk` binary, without UI, for quick tests with `switch-test.sh` | about an hour the first time, 7 minutes incremental |
-
-```bash
-git clone -b jetson-nano https://github.com/yeeN1234/Rustdesk-4-JetsonNano.git
-cd Rustdesk-4-JetsonNano
-bash jetson/scripts/build-deb.sh <toolchain-dir> [work-dir]   # produces <work-dir>/rustdesk-jetson-nano_*_arm64.deb
-bash jetson/scripts/build-release.sh <toolchain-dir>          # produces target/release/rustdesk
-```
-
-<details>
-<summary>Interface test for the H.264 / H.265 backend</summary>
-
-```bash
-cargo build --release -p scrap --example verify_h26x --features jetson-vp8,wayland
-./target/release/examples/verify_h26x /tmp/out
-```
-
-</details>
-
-## Try it and roll back
-
-This section is for the UI-less binary from `build-release.sh`; the `.deb` is installed as in [Install](#install).
-
-`jetson/scripts/switch-test.sh` copies the binary to `/run/rustdesk-test/` and starts it through a temporary systemd override.
-
-- It does not touch `/usr/bin/rustdesk` or the existing configuration, so the ID, password, self-hosted server and key are kept.
-- A reboot or `rollback-test.sh` returns to the official build.
-
-```bash
-sha256sum target/release/rustdesk
-sudo jetson/scripts/switch-test.sh target/release/rustdesk <sha256-from-the-line-above>
-sudo jetson/scripts/rollback-test.sh        # roll back
-```
-
-Details and the rollback drill are in [jetson/docs/ROLLBACK.md](jetson/docs/ROLLBACK.md).
-
-### Install permanently
-
-Once a build has been tried with `switch-test.sh`, `install-permanent.sh` makes it the one `rustdesk.service` starts at every boot. It still overwrites nothing from the official package: the binary goes to `/opt/rustdesk-jetson/`, and a systemd drop-in in `/etc/systemd/system/rustdesk.service.d/` points the service at a small launcher. The launcher checks the binary's SHA-256 on every start and runs the official binary instead if it is missing or changed.
-
-```bash
-sudo jetson/scripts/install-permanent.sh target/release/rustdesk <sha256>
-sudo jetson/scripts/uninstall-permanent.sh  # back to the official binary
-```
+Build `librustdesk.so` natively on the Nano, then swap it into the official package with `jetson/scripts/build-deb.sh`. Steps (in Chinese) are in [jetson/BUILD-1.5.3.md](jetson/BUILD-1.5.3.md). A full rebuild of the main crate takes about 20 minutes with `--jobs 2`.
 
 ## Tuning
 
-### Run compton with the xrender backend (recommended)
+These are system settings on the Jetson, not part of RustDesk, so installing the package does not apply them. The figures come from the 1.2.0 line.
 
-> [!TIP]
-> This is a setting on the Jetson, not part of the RustDesk code, so cloning this fork does not apply it.
+### Switch compton to the xrender backend
 
-The stock LXDE desktop on JetPack starts the compositor as `compton --backend glx -b`. On the Nano the glx backend costs more than any codec choice gains; the xrender backend does not:
-
-| 1080p, H.265 hardware, same session | glx (stock) | xrender | compton off |
-|---|---:|---:|---:|
-| FPS | 29.1 | **34.0** | about 34 |
-| Whole-machine CPU busy | 48.5% | **37.4%** | 35.5% |
-| Xorg CPU (100% = one core) | 44% | **35%** | 30% |
-| compton CPU | 39% | **3%** | 0 |
-
-To switch the current user to xrender without touching system files:
+JetPack's LXDE desktop starts the compositor as `compton --backend glx -b`; on the Nano the glx backend costs more than the choice of codec (1080p, H.265: glx 29.1 fps, xrender **34.0 fps**, host CPU 48.5% → 37.4%). To use xrender for the current user only:
 
 ```bash
 mkdir -p ~/.config/autostart
@@ -194,25 +140,11 @@ EOF
 pkill -x compton; compton --backend xrender -b
 ```
 
-Delete that file and log in again to return to the stock setting.
-
-<details>
-<summary>Why not turn compton off, and how this was measured</summary>
-
-Turning compton off entirely gives the same FPS, but then a window dragged across RustDesk's own connection-manager window leaves trails until you stop: without a compositor that window has to repaint the uncovered area itself and cannot keep up. With xrender the trails are gone.
-
-xrender was measured twice with the same result; glx and off once each. The absence of trails, the latency and the tearing were judged by eye, not measured. The override file was checked across a reboot and re-login: compton came up with the xrender backend. Details: [jetson/docs/BENCHMARK.md](jetson/docs/BENCHMARK.md).
-
-</details>
+Delete that file and log in again to go back. Details: [`jetson/archive-1.2.0/docs/BENCHMARK.md`](jetson/archive-1.2.0/docs/BENCHMARK.md).
 
 ### Chinese text shows as boxes in the UI
 
-> [!TIP]
-> Also a system setting on the Jetson. The official RustDesk UI has this problem by itself; it is unrelated to this fork's changes.
-
-On Linux, RustDesk's Flutter UI scans `/usr/share/fonts` for fonts itself instead of going through fontconfig, and it has no per-character fallback. It only uses Roboto, Ubuntu, Cantarell, DejaVu Sans, Liberation Sans and Arial, none of which has CJK glyphs, so Chinese text in the main window and the connection-manager window shows as boxes even with Noto Sans CJK installed. The engine and UI code of official 1.5.3 behave the same way.
-
-The fix copies the installed Noto Sans CJK Traditional Chinese face under the family name "Cantarell" (JetPack's LXDE desktop has no real Cantarell installed). Latin text and digits still come from Ubuntu, which is earlier in the list; CJK text comes from this copy:
+RustDesk's Flutter UI on Linux only tries Roboto, Ubuntu, Cantarell, DejaVu Sans and a few others, none of which has CJK glyphs; official 1.5.3 behaves the same. The workaround copies the installed Noto Sans CJK TC font under the name "Cantarell":
 
 ```bash
 pip3 install --user fonttools
@@ -220,18 +152,22 @@ python3 jetson/scripts/make-cjk-font.py ~/rustdesk-cjk-font
 sudo jetson/scripts/install-cjk-font.sh ~/rustdesk-cjk-font
 ```
 
-Reopen the RustDesk main window, or reconnect so the connection-manager window restarts. Side effect: any other program that asks for the Cantarell font gets this CJK font. To remove it: `sudo rm -r /usr/share/fonts/opentype/rustdesk-cjk && sudo fc-cache -f`.
+Side effect: other programs that ask for Cantarell get this font. Undo with `sudo rm -r /usr/share/fonts/opentype/rustdesk-cjk && sudo fc-cache -f`.
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `jetson/docs/` | Benchmark, build, rollback, research and acceptance report (Traditional Chinese) |
-| `jetson/scripts/` | Build, switch / rollback, measurement and latency probes |
-| `jetson/patches/` | The same changes as patch files for a clean official 1.2.0 tree (order: `jetson-vp8` → `jetson-h26x` → `mouse-coalesce` → `cm-home` → `cursor-anim`) |
-| `jetson/logs/` | Raw measurement logs |
-| `CHANGELOG.md`, `VERSION` | This fork's own changelog and version number (unrelated to upstream's 1.2.0) |
+| `libs/scrap/src/common/jetson.rs` | Tegra hardware encoding |
+| `jetson/BUILD-1.5.3.md` | Build, packaging and fallback testing |
+| `jetson/scripts/` | Packaging (`build-deb.sh`), measurement, CJK font |
+| `jetson/archive-1.2.0/` | Documents, patches, scripts and logs of the old 1.2.0 line (0.1.x) |
+| `CHANGELOG.md`, `VERSION` | This project's change log and version |
 
-## Star History
+## Versioning
+
+`<upstream version>-nano.<own version>`, for example `1.5.3-nano.0.2.1`: the first part follows official RustDesk, the second is this project's major.feature.fix, which does not restart when the upstream base changes. The version built into the program stays at the official 1.5.3, which peers use during negotiation. The old 1.2.0 line is `0.1.x`, available from tags `v0.1.0`–`v0.1.2`; its package is in release [`v0.1.2`](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/tag/v0.1.2).
+
+## Star history
 
 [![Star History Chart](https://api.star-history.com/svg?repos=yeeN1234/Rustdesk-4-JetsonNano&type=Date)](https://star-history.com/#yeeN1234/Rustdesk-4-JetsonNano&Date)
