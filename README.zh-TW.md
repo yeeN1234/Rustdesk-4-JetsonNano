@@ -34,6 +34,7 @@ Jetson Nano、桌面 1920×1080、區網，與官方 1.2.0 比較：
 
 ## 目錄
 
+- [安裝](#安裝)
 - [改了什麼](#改了什麼)
 - [實測結果](#實測結果)
 - [限制](#限制)
@@ -42,6 +43,26 @@ Jetson Nano、桌面 1920×1080、區網，與官方 1.2.0 比較：
 - [系統調校：compton 改用 xrender](#系統調校)
 - [檔案結構](#檔案結構)
 
+## 安裝
+
+從[最新的 Release](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/latest) 下載 `.deb`，用 apt 安裝。它是自帶介面的完整 RustDesk，不需要先裝其他東西。
+
+```bash
+wget https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/download/v0.1.2/rustdesk-jetson-nano_1.2.0+jetson0.1.2_arm64.deb
+sudo apt install ./rustdesk-jetson-nano_1.2.0+jetson0.1.2_arm64.deb
+```
+
+- 需要 JetPack 4.6.x 與 X11 桌面。硬體編碼用到的 `nvidia-l4t-gstreamer` 是 JetPack 內建的。
+- 已裝官方 RustDesk 1.2.0 的話會直接升級，ID、密碼、自建伺服器與 Key 都沿用。
+- 之前用過 `install-permanent.sh` 的話，請先執行 `sudo jetson/scripts/uninstall-permanent.sh`，否則服務仍會啟動舊的執行檔。
+
+退回官方 1.2.0：
+
+```bash
+wget https://github.com/rustdesk/rustdesk/releases/download/1.2.0/rustdesk-1.2.0-aarch64.deb
+sudo apt install --allow-downgrades ./rustdesk-1.2.0-aarch64.deb
+```
+
 ## 改了什麼
 
 | 項目 | 位置 | 說明 | 停用方式 |
@@ -49,7 +70,7 @@ Jetson Nano、桌面 1920×1080、區網，與官方 1.2.0 比較：
 | **硬體 VP8** | `libs/scrap/src/common/jetson_vp8.rs` | `nvv4l2vp8enc`；失敗時退回 libvpx | `RUSTDESK_JETSON_VP8=0` |
 | **硬體 H.264／H.265** | `libs/scrap/src/common/jetson_h26x.rs`、`codec.rs` | `nvv4l2h264enc`／`nvv4l2h265enc`；客戶端選單會出現 H264、H265，可在執行中調碼率；失敗時退回 VP8 | `RUSTDESK_JETSON_H26X=0` |
 | **滑鼠移動合併** | `src/server/connection.rs` | 佇列中連續的滑鼠移動只處理最新一筆，按鍵與滾輪順序不變 | `RUSTDESK_MOUSE_COALESCE=0` |
-| **`--cm` 執行檔指定** | `src/platform/linux.rs` | `RUSTDESK_CM_EXE` 指向官方 1.2.0 執行檔，因為本建置不含 Flutter／Sciter 介面 | — |
+| **`--cm` 執行檔指定** | `src/platform/linux.rs` | `RUSTDESK_CM_EXE` 讓 `build-release.sh` 編出的無介面執行檔借用官方 1.2.0 的介面。未設定時（例如 `.deb`）使用自己的介面 | — |
 | **`--cm` 使用使用者的 HOME** | `src/platform/linux.rs` | 連線管理視窗改以 `sudo -H` 啟動；Ubuntu 18.04 的 sudo 否則會沿用 `HOME=/root`，讀不到使用者的設定（例如介面語言） | — |
 | **動畫游標** | `src/platform/linux.rs` | 忙碌游標（例如開程式時的箭頭加轉圈）改由 libXcursor 從游標主題逐格讀出，在客戶端照樣轉。XFixes 只回報一張 1×1 空白影像，原本會讓滑鼠消失；主題讀不到時保留前一個游標 | — |
 
@@ -81,7 +102,8 @@ Jetson Nano、桌面 1920×1080、區網，與官方 1.2.0 比較：
 
 - 只在**一台** Jetson Nano 上測過；每組數據多為**單輪** 60 秒量測。
 - 畫面寬度須為 8 的倍數、高度為偶數才走硬體（1920×1080、1280×720、1024×768 等可以；1366×768 會退回軟體編碼）。
-- 為非 Flutter 建置，需要系統已安裝官方 RustDesk 1.2.0（提供 `--cm` 介面與 systemd 服務）。
+- `.deb` 只在測試用的 Nano 上以覆蓋官方 1.2.0 的方式裝過；尚未在乾淨系統上全新安裝，也還沒用它實際遠端連線。上面的數據來自同一份程式碼、先前不含介面的版本。
+- `build-release.sh` 編出的執行檔沒有介面，需要系統已安裝官方 RustDesk 1.2.0（提供 `--cm` 介面與 systemd 服務）；`.deb` 不需要。
 - release 版關閉 LTO、`codegen-units=16`，與上游 profile 不同（4 GB 記憶體的限制）。
 - 此機 X server 讀回畫面的更新率約為應用程式繪製率的一半，是擷取層上限，本分支沒有改善。
 - 未量測：H.264／H.265 的端到端延遲、客戶端解碼負擔、畫質比較、長時間穩定度、功耗。
@@ -92,12 +114,18 @@ Jetson Nano、桌面 1920×1080、區網，與官方 1.2.0 比較：
 > [!IMPORTANT]
 > 在 Jetson Nano 上原生編譯，不是一行指令就能完成。需要先準備私有工具鏈：Rust 1.72.1、vcpkg 的 libvpx／libyuv／libaom／opus、libclang 10、數十個 Ubuntu 開發套件的解包。步驟在 [jetson/docs/BUILD.md](jetson/docs/BUILD.md)，套件清單在 `jetson/build-debs.txt`。
 
-第一次完整編譯約一小時，之後增量編譯約 7 分鐘。
+有了工具鏈，可以編兩種：
+
+| 腳本 | 產出 | 在 4 GB Nano 上的時間 |
+|---|---|---|
+| `build-deb.sh` | 含 Flutter 介面、可直接安裝的 `.deb`，即 Release 頁上那個。照官方 1.2.0 CI 的做法（同一個 flutter-elinux commit、Flutter 3.10.1、flutter_rust_bridge 1.75.3），需要的系統套件列在腳本開頭 | 第一次約 1.5 小時 |
+| `build-release.sh` | 只有 `rustdesk` 執行檔、沒有介面，搭配 `switch-test.sh` 快速測試 | 第一次約一小時，增量約 7 分鐘 |
 
 ```bash
 git clone -b jetson-nano https://github.com/yeeN1234/Rustdesk-4-JetsonNano.git
 cd Rustdesk-4-JetsonNano
-bash jetson/scripts/build-release.sh <工具鏈目錄>     # 產生 target/release/rustdesk
+bash jetson/scripts/build-deb.sh <工具鏈目錄> [工作目錄]   # 產生 <工作目錄>/rustdesk-jetson-nano_*_arm64.deb
+bash jetson/scripts/build-release.sh <工具鏈目錄>          # 產生 target/release/rustdesk
 ```
 
 <details>
@@ -111,6 +139,8 @@ cargo build --release -p scrap --example verify_h26x --features jetson-vp8,wayla
 </details>
 
 ## 試用與回復
+
+這一節是給 `build-release.sh` 編出的無介面執行檔用的；`.deb` 請照[安裝](#安裝)一節。
 
 `jetson/scripts/switch-test.sh` 會把執行檔複製到 `/run/rustdesk-test/`，並以 systemd 暫時覆寫啟動。
 

@@ -34,6 +34,7 @@ Jetson Nano, 1920×1080 desktop, LAN, compared against the official 1.2.0 build:
 
 ## Contents
 
+- [Install](#install)
 - [What changed](#what-changed)
 - [Measured results](#measured-results)
 - [Limitations](#limitations)
@@ -42,6 +43,26 @@ Jetson Nano, 1920×1080 desktop, LAN, compared against the official 1.2.0 build:
 - [Tuning: compton xrender backend](#tuning)
 - [Repository layout](#repository-layout)
 
+## Install
+
+Download the `.deb` from the [latest release](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/latest) and install it with apt. It is the complete RustDesk with its own UI; nothing else has to be installed first.
+
+```bash
+wget https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/download/v0.1.2/rustdesk-jetson-nano_1.2.0+jetson0.1.2_arm64.deb
+sudo apt install ./rustdesk-jetson-nano_1.2.0+jetson0.1.2_arm64.deb
+```
+
+- Needs JetPack 4.6.x with an X11 desktop. Hardware encoding uses `nvidia-l4t-gstreamer`, which JetPack already has.
+- If the official RustDesk 1.2.0 is installed, this upgrades it in place: the ID, password, self-hosted server and key are kept.
+- If you used `install-permanent.sh` before, run `sudo jetson/scripts/uninstall-permanent.sh` first; otherwise the service keeps starting the old binary.
+
+To go back to the official 1.2.0:
+
+```bash
+wget https://github.com/rustdesk/rustdesk/releases/download/1.2.0/rustdesk-1.2.0-aarch64.deb
+sudo apt install --allow-downgrades ./rustdesk-1.2.0-aarch64.deb
+```
+
 ## What changed
 
 | Change | Where | Notes | Disable with |
@@ -49,7 +70,7 @@ Jetson Nano, 1920×1080 desktop, LAN, compared against the official 1.2.0 build:
 | **Hardware VP8** | `libs/scrap/src/common/jetson_vp8.rs` | `nvv4l2vp8enc`; falls back to libvpx on failure | `RUSTDESK_JETSON_VP8=0` |
 | **Hardware H.264 / H.265** | `libs/scrap/src/common/jetson_h26x.rs`, `codec.rs` | `nvv4l2h264enc` / `nvv4l2h265enc`; H264 and H265 appear in the client's codec menu; bitrate changes apply at runtime; falls back to VP8 on failure | `RUSTDESK_JETSON_H26X=0` |
 | **Pointer-move coalescing** | `src/server/connection.rs` | Only the newest of consecutive queued pointer moves is injected; buttons and wheel keep their order | `RUSTDESK_MOUSE_COALESCE=0` |
-| **`--cm` executable override** | `src/platform/linux.rs` | `RUSTDESK_CM_EXE` points at the official 1.2.0 binary, because this build has no Flutter / Sciter UI | — |
+| **`--cm` executable override** | `src/platform/linux.rs` | `RUSTDESK_CM_EXE` points the UI-less binary from `build-release.sh` at the official 1.2.0 UI. Unset, as in the `.deb`, RustDesk uses its own UI | — |
 | **`--cm` runs with the user's HOME** | `src/platform/linux.rs` | The connection manager is started with `sudo -H`; Ubuntu 18.04's sudo otherwise keeps `HOME=/root`, so it could not read the user's settings (such as the UI language) | — |
 | **Animated cursors** | `src/platform/linux.rs` | Busy pointers, such as the arrow-and-spinner shown while an app starts, are read frame by frame from the cursor theme through libXcursor and animated on the client. XFixes reports them as a blank 1×1 image, which made the pointer vanish; if the theme lookup fails the previous shape is kept | — |
 
@@ -81,7 +102,8 @@ Full numbers, method and raw logs: [jetson/docs/BENCHMARK.md](jetson/docs/BENCHM
 
 - Tested on **one** Jetson Nano; most figures come from a **single** 60-second run.
 - The hardware path needs a width divisible by 8 and an even height (1920×1080, 1280×720, 1024×768 are fine; 1366×768 falls back to software encoding).
-- This is a non-Flutter build and expects the official RustDesk 1.2.0 package to be installed (it provides the `--cm` UI and the systemd service).
+- The `.deb` has been installed only by upgrading over the official 1.2.0 on the test Nano; a fresh install on a clean system and a live remote session with it have not been tried yet. The figures above come from the earlier UI-less builds of the same code.
+- The binary from `build-release.sh` has no UI and expects the official RustDesk 1.2.0 package to be installed (it provides the `--cm` UI and the systemd service). The `.deb` does not need it.
 - The release profile has LTO off and `codegen-units=16`, unlike upstream, because of the 4 GB memory limit.
 - On this machine the X server only exposes about half of the application's redraw rate to screen capture. That is a capture-side ceiling this fork does not improve.
 - Not measured: end-to-end latency of H.264 / H.265, client decoding load, image quality comparison, long-session stability, power draw.
@@ -92,12 +114,18 @@ Full numbers, method and raw logs: [jetson/docs/BENCHMARK.md](jetson/docs/BENCHM
 > [!IMPORTANT]
 > Built natively on the Jetson Nano, and not a one-command build. A private toolchain has to be prepared first: Rust 1.72.1, vcpkg builds of libvpx / libyuv / libaom / opus, libclang 10, and a few dozen unpacked Ubuntu development packages. Steps are in [jetson/docs/BUILD.md](jetson/docs/BUILD.md), the package list in `jetson/build-debs.txt`.
 
-The first full build takes about an hour; incremental builds take about 7 minutes.
+With that toolchain, two builds are available:
+
+| Script | Produces | Time on a Nano 4 GB |
+|---|---|---|
+| `build-deb.sh` | The installable `.deb` with the Flutter UI, as on the Releases page. Follows the official 1.2.0 CI (flutter-elinux at the same commit, Flutter 3.10.1, flutter_rust_bridge 1.75.3); the system packages it needs are listed at the top of the script | about 1.5 hours the first time |
+| `build-release.sh` | Only the `rustdesk` binary, without UI, for quick tests with `switch-test.sh` | about an hour the first time, 7 minutes incremental |
 
 ```bash
 git clone -b jetson-nano https://github.com/yeeN1234/Rustdesk-4-JetsonNano.git
 cd Rustdesk-4-JetsonNano
-bash jetson/scripts/build-release.sh <toolchain-dir>     # produces target/release/rustdesk
+bash jetson/scripts/build-deb.sh <toolchain-dir> [work-dir]   # produces <work-dir>/rustdesk-jetson-nano_*_arm64.deb
+bash jetson/scripts/build-release.sh <toolchain-dir>          # produces target/release/rustdesk
 ```
 
 <details>
@@ -111,6 +139,8 @@ cargo build --release -p scrap --example verify_h26x --features jetson-vp8,wayla
 </details>
 
 ## Try it and roll back
+
+This section is for the UI-less binary from `build-release.sh`; the `.deb` is installed as in [Install](#install).
 
 `jetson/scripts/switch-test.sh` copies the binary to `/run/rustdesk-test/` and starts it through a temporary systemd override.
 

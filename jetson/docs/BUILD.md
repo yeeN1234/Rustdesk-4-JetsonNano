@@ -47,3 +47,25 @@ release 版使用 scripts/build-release.sh：上游 profile 為 lto=true、codeg
 編譯會吃滿 4 顆核心，和量測搶資源。有第二台同規格的 Nano 時，可以把工具鏈目錄整個複製過去當編譯機（複製後要把 pkgconfig/*.pc 等文字檔裡寫死的舊路徑換成新路徑），測試機只負責連線與量測。
 
 scripts/remote-build.sh 在開發機上執行：`sync` 把工作區送到編譯機（只改寫內容有變的檔案，維持增量編譯），`build` 在編譯機啟動編譯並等待，`deliver <標籤>` 把執行檔送到測試機、兩端比對 SHA-256 並印出切換指令，`all <標籤>` 一次做完。主機與目錄寫在不進版控的 scripts/remote.env。實測（2026-12-04）：編譯機首次完整編譯 41 分 34 秒；所有來源檔時間戳被更新後的重編 7 分 05 秒，且兩次產出的執行檔 SHA-256 相同。編譯機與原測試機編出的執行檔大小相同、雜湊不同（路徑不同），編譯機產出的執行檔尚未實際連線測試。
+
+## 編成可安裝的 deb（含 Flutter 介面）
+
+上面的 build-release.sh 只編 Rust 核心，沒有介面，連線視窗要借用官方 1.2.0 套件。scripts/build-deb.sh 則照官方 1.2.0 的 linux-arm CI 流程，在 Nano 上把 Flutter 介面一起編進去，產出可以單獨安裝的 `rustdesk-jetson-nano_1.2.0+jetson<VERSION>_arm64.deb`：
+
+```bash
+bash jetson/scripts/build-deb.sh <工具鏈目錄> [工作目錄，預設 ~/rustdesk-flutter-work]
+```
+
+版本與官方 CI 相同：flutter-elinux commit 410b3ca（Flutter 框架 3.10.1、Dart 3.0.1；CI 裡的 3.10.5 只用來下載 shader_lib 那包 x64 SDK）、flutter_rust_bridge 1.75.3，最後由 build.py 打包。系統要先裝的開發套件列在腳本開頭，清單同官方 CI，另加 fakeroot；腳本發現缺少時會印出 apt 指令並停下，不會自己 sudo。
+
+套件名稱沿用 `rustdesk`、版本 `1.2.0+jetson<VERSION>`，比官方 1.2.0 新，裝過官方版的機器會直接升級，設定（ID、密碼、伺服器、Key）不動；檔案清單與官方 1.2.0 arm64 deb 相同。用過 install-permanent.sh 的機器要先執行 uninstall-permanent.sh，否則 systemd drop-in 仍會啟動 /opt 下的舊執行檔。
+
+2026-12-04 在 139 號 Nano 上第一次編出來時遇到的問題，腳本都已處理：
+
+- 工具鏈只有 rustc 與 cargo，flutter_rust_bridge 要用 rustfmt 格式化產生的程式碼。腳本會下載同版本（1.72.1）的 rustfmt，以官方 sha256 檔校驗後裝進工具鏈。
+- ffigen 找的是 `<LLVM_HOME>/lib/libclang.so`，工具鏈只有 libclang-10.so.1，腳本在工作目錄建連結。
+- 工具鏈的 libclang 10 找不到自己的標頭檔（stdbool.h），ffigen 會產生 `typedef bool = ...`，Dart 編譯時所有 bool 都對不上。只在產生橋接程式碼那一步把 llvm-10 的 clang 標頭目錄加進 C_INCLUDE_PATH 即可；腳本編完會檢查。
+- build.py 在 cargo 之後會把 generated_bridge.dart 的 Bool 換成 Uint8，但 flutter_rust_bridge 1.75.3 要的就是 Bool，換了反而編不過。官方 CI 用 `--skip-cargo` 也不會跑這一步，腳本同樣不做。
+- build.py 判斷架構時寫成 amd64，腳本重新打包時改回 arm64；同時換掉 Maintainer、Homepage 與說明，補上 libpulse0 等依賴，並以 fakeroot 讓套件內檔案屬於 root。
+
+實測時間（4 GB Nano，--jobs 4）：Rust 函式庫首次約 50 分鐘、之後只重編 rustdesk 本體約 9 分鐘；Flutter 介面加打包約 15 分鐘。產出的 deb 已在同一台 Nano 上以覆蓋官方 1.2.0 的方式安裝，服務改跑新版、設定保留；尚未在乾淨系統上全新安裝，也還沒用這個 deb 實際遠端連線。
