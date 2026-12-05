@@ -1,0 +1,19 @@
+18:00:50 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=0
+18:00:52 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=3
+18:00:54 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=3
+18:00:56 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=3
+18:00:59 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=3
+18:01:01 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=3
+18:01:03 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=3
+18:01:05 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=3
+18:01:07 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=3
+18:01:09 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=3
+18:01:12 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=3
+18:01:14 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=3
+18:01:16 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=3
+18:01:18 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=3
+18:01:20 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=3
+18:01:22 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=3
+18:01:24 pid=1595 exe=/run/rustdesk-test/rustdesk msenc_fds=0
+...
+   1280x720      60.00*   59.94    50.00  

@@ -1,182 +1,173 @@
-<p align="center">
-  <img src="res/logo-header.svg" alt="RustDesk - Your remote desktop"><br>
-  <a href="#raw-steps-to-build">Build</a> •
-  <a href="#how-to-build-with-docker">Docker</a> •
-  <a href="#file-structure">Structure</a> •
-  <a href="#screenshots">Screenshots</a><br>
-  [<a href="docs/README-UA.md">Українська</a>] | [<a href="docs/README-CS.md">česky</a>] | [<a href="docs/README-ZH.md">中文</a>] | [<a href="docs/README-HU.md">Magyar</a>] | [<a href="docs/README-ES.md">Español</a>] | [<a href="docs/README-FA.md">فارسی</a>] | [<a href="docs/README-FR.md">Français</a>] | [<a href="docs/README-DE.md">Deutsch</a>] | [<a href="docs/README-PL.md">Polski</a>] | [<a href="docs/README-ID.md">Indonesian</a>] | [<a href="docs/README-FI.md">Suomi</a>] | [<a href="docs/README-ML.md">മലയാളം</a>] | [<a href="docs/README-JP.md">日本語</a>] | [<a href="docs/README-NL.md">Nederlands</a>] | [<a href="docs/README-IT.md">Italiano</a>] | [<a href="docs/README-RU.md">Русский</a>] | [<a href="docs/README-PTPT.md">Português (Portugal)</a>] | [<a href="docs/README-PTBR.md">Português (Brasil)</a>] | [<a href="docs/README-EO.md">Esperanto</a>] | [<a href="docs/README-KR.md">한국어</a>] | [<a href="docs/README-AR.md">العربي</a>] | [<a href="docs/README-VN.md">Tiếng Việt</a>] | [<a href="docs/README-DA.md">Dansk</a>] | [<a href="docs/README-GR.md">Ελληνικά</a>] | [<a href="docs/README-TR.md">Türkçe</a>] | [<a href="docs/README-NO.md">Norsk</a>] | [<a href="docs/README-RO.md">Română</a>]<br>
-  <b>We need your help to translate this README, <a href="https://github.com/rustdesk/rustdesk/tree/master/src/lang">RustDesk UI</a> and <a href="https://github.com/rustdesk/doc.rustdesk.com">RustDesk Doc</a> to your native language</b>
-</p>
+<div align="center">
 
-> [!Caution]
-> **Misuse Disclaimer:** <br>
-> The developers of RustDesk do not condone or support any unethical or illegal use of this software. Misuse, such as unauthorized access, control or invasion of privacy, is strictly against our guidelines. The authors are not responsible for any misuse of the application.
+# RustDesk for Jetson Nano
 
+**Official RustDesk 1.5.3, running on the Jetson Nano with Tegra hardware encoding**<br>
+One `.deb` to install · hardware VP8 / H.264 / H.265 · no more pointer lag while dragging
 
-Chat with us: [Discord](https://discord.gg/nDceKgxnkV) | [Twitter](https://twitter.com/rustdesk) | [Reddit](https://www.reddit.com/r/rustdesk) | [YouTube](https://www.youtube.com/@rustdesk)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENCE)
+[![Platform: Jetson Nano](https://img.shields.io/badge/platform-Jetson%20Nano-76B900?logo=nvidia&logoColor=white)](#measured-results)
+[![L4T R32.7](https://img.shields.io/badge/L4T-R32.7%20(Ubuntu%2018.04)-76B900)](#measured-results)
+[![Upstream: RustDesk 1.5.3](https://img.shields.io/badge/upstream-RustDesk%201.5.3-orange?logo=rust)](https://github.com/rustdesk/rustdesk/tree/1.5.3)
+[![Release](https://img.shields.io/github/v/release/yeeN1234/Rustdesk-4-JetsonNano?include_prereleases)](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases)
+[![GitHub stars](https://img.shields.io/github/stars/yeeN1234/Rustdesk-4-JetsonNano?style=flat&logo=github)](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/stargazers)
 
-[![RustDesk Server Pro](https://img.shields.io/badge/RustDesk%20Server%20Pro-Advanced%20Features-blue)](https://rustdesk.com/pricing.html)
+**English** · [繁體中文](README.zh-TW.md)
 
-Yet another remote desktop solution, written in Rust. Works out of the box with no configuration required. You have full control of your data, with no concerns about security. You can use our rendezvous/relay server, [set up your own](https://rustdesk.com/server), or [write your own rendezvous/relay server](https://github.com/rustdesk/rustdesk-server-demo).
+</div>
 
-![image](https://user-images.githubusercontent.com/71636191/171661982-430285f0-2e12-4b1d-9957-4a58e375304d.png)
+## Highlights
 
-RustDesk welcomes contribution from everyone. See [CONTRIBUTING.md](docs/CONTRIBUTING.md) for help getting started.
+- The official RustDesk 1.5.3 arm64 package **does not work** on the Jetson Nano (L4T R32.7, Ubuntu 18.04, GLIBC 2.27):
+  it depends on `gstreamer1.0-pipewire`, which 18.04 does not have, and even when forced in, `librustdesk.so` fails to load with `undefined symbol: fcntl64`.
+- This project rebuilds `librustdesk.so` on the Nano, adds Tegra hardware encoding, keeps the official 1.5.3 user interface, and ships it as an installable `.deb`.
+- 1080p with a 60 Hz animated workload:
 
-[**FAQ**](https://github.com/rustdesk/rustdesk/wiki/FAQ)
+| Codec (chosen in the client) | Client FPS | RustDesk process CPU (100% = one core) | Host CPU |
+|---|---:|---:|---:|
+| **H.265 hardware** (picked by "Auto") | **28–30** | **42%** | 45% |
+| **H.264 hardware** | **29** | **42%** | 45% |
+| **VP8 hardware** | **28–29** | **42%** | 44–45% |
+| VP9 software | 6–7 | 96% | 52% |
+| AV1 software | 8–9 | 94% | 51% |
 
-[**BINARY DOWNLOAD**](https://github.com/rustdesk/rustdesk/releases)
+> [!WARNING]
+> **Read before using it.** Tested on a single Jetson Nano. Full list: [Limitations](#limitations).
 
-[**NIGHTLY BUILD**](https://github.com/rustdesk/rustdesk/releases/tag/nightly)
+> [!NOTE]
+> Not affiliated with or supported by RustDesk. Licensed under AGPL-3.0, same as upstream (see [LICENCE](LICENCE)).
+> Based on RustDesk 1.5.3; for the original README, see [upstream at 1.5.3](https://github.com/rustdesk/rustdesk/blob/1.5.3/README.md).
 
-[<img src="https://f-droid.org/badge/get-it-on.png"
-    alt="Get it on F-Droid"
-    height="80">](https://f-droid.org/en/packages/com.carriez.flutter_hbb)
-[<img src="https://flathub.org/api/badge?svg&locale=en"
-    alt="Get it on Flathub"
-    height="80">](https://flathub.org/apps/com.rustdesk.RustDesk)
+## Contents
 
-## Dependencies
+- [Install](#install)
+- [What changed](#what-changed)
+- [Measured results](#measured-results)
+- [Limitations](#limitations)
+- [Build from source](#build-from-source)
+- [Tuning](#tuning)
+- [Repository layout](#repository-layout)
+- [Versioning](#versioning)
 
-Desktop versions use Flutter or Sciter (deprecated) for GUI. This tutorial is for Sciter only, since it is easier and more friendly to start. Check out our [CI](https://github.com/rustdesk/rustdesk/blob/master/.github/workflows/flutter-build.yml) for building the Flutter version.
+## Install
 
-Please download Sciter dynamic library yourself.
+Download `rustdesk-<version>-jetson-arm64.deb` from [Releases](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases), then on the Nano:
 
-[Windows](https://raw.githubusercontent.com/c-smile/sciter-sdk/master/bin.win/x64/sciter.dll) |
-[Linux](https://raw.githubusercontent.com/c-smile/sciter-sdk/master/bin.lnx/x64/libsciter-gtk.so) |
-[macOS](https://raw.githubusercontent.com/c-smile/sciter-sdk/master/bin.osx/libsciter.dylib)
-
-## Raw Steps to build
-
-- Prepare your Rust development env and C++ build env
-
-- Install [vcpkg](https://github.com/microsoft/vcpkg), and set `VCPKG_ROOT` env variable correctly
-
-  - Windows: vcpkg install libvpx:x64-windows-static libyuv:x64-windows-static opus:x64-windows-static aom:x64-windows-static
-  - Linux/macOS: vcpkg install libvpx libyuv opus aom
-
-- run `cargo run`
-
-## [Build](https://rustdesk.com/docs/en/dev/build/)
-
-## How to Build on Linux
-
-### Ubuntu 18 (Debian 10)
-
-```sh
-sudo apt install -y zip g++ gcc git curl wget nasm yasm libgtk-3-dev clang libxcb-randr0-dev libxdo-dev \
-        libxfixes-dev libxcb-shape0-dev libxcb-xfixes0-dev libasound2-dev libpulse-dev cmake make \
-        libclang-dev ninja-build libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+```bash
+sudo apt install ./rustdesk-1.5.3-nano.0.2.1-jetson-arm64.deb
 ```
 
-### openSUSE Tumbleweed
+- The package is named `rustdesk`, like the official one, and replaces it; your ID, password and server settings are kept.
+- The `rustdesk` system service is enabled and started, so it runs at every boot.
+- All dependencies ship with the stock L4T image, so it installs offline.
+- Remove with `sudo apt remove rustdesk` (`purge` also deletes `/root/.config/rustdesk`).
 
-```sh
-sudo zypper install gcc-c++ git curl wget nasm yasm gcc gtk3-devel clang libxcb-devel libXfixes-devel cmake alsa-lib-devel gstreamer-devel gstreamer-plugins-base-devel xdotool-devel
+> [!IMPORTANT]
+> If you used `install-permanent.sh` from this project's old 1.2.0 line, remove its systemd drop-in first, or the service keeps starting the old binary:
+> `sudo rm /etc/systemd/system/rustdesk.service.d/jetson.conf && sudo systemctl daemon-reload`
+
+A self-hosted server and a permanent password can be set in the UI or from the command line:
+
+```bash
+sudo rustdesk --option custom-rendezvous-server <your-server>
+sudo rustdesk --option key <server-public-key>
+sudo rustdesk --password <permanent-password>
 ```
 
-### Fedora 28 (CentOS 8)
+## What changed
 
-```sh
-sudo yum -y install gcc-c++ git curl wget nasm yasm gcc gtk3-devel clang libxcb-devel libxdo-devel libXfixes-devel pulseaudio-libs-devel cmake alsa-lib-devel gstreamer1-devel gstreamer1-plugins-base-devel
+| Change | Where | Notes | Disable with |
+|---|---|---|---|
+| **Hardware VP8 / H.264 / H.265** | `libs/scrap/src/common/jetson.rs`, `codec.rs`, `src/server/video_service.rs` | GStreamer `nvv4l2vp8enc` / `nvv4l2h264enc` / `nvv4l2h265enc`. H264 and H265 appear in the client's codec menu and "Auto" picks H.265; codecs can be switched and bitrate changed during a session | `RUSTDESK_JETSON_VP8=0`, `RUSTDESK_JETSON_H26X=0` |
+| **Fallback on errors** | same | If H.264 / H.265 fails to start or encode, hardware VP8 takes over and H.264 / H.265 are no longer offered until the process restarts; if hardware VP8 fails, libvpx takes over | — |
+| **Pointer-move coalescing** | `src/server/connection.rs` | Only the newest of consecutive queued pointer moves is injected; buttons and wheel keep their order. Fixes the remote pointer falling further and further behind while dragging a window | `RUSTDESK_MOUSE_COALESCE=0` |
+| **Animated cursors** | `src/platform/linux.rs` | Busy pointers (the arrow-and-spinner shown while an app starts) are read frame by frame from the cursor theme through libXcursor. XFixes reports them as a blank 1×1 image, which made the pointer vanish | — |
+| **`--cm` runs with the user's HOME** | `src/platform/linux.rs` | The connection manager is started with `sudo -H`; Ubuntu 18.04's sudo otherwise keeps `HOME=/root`, so it could not read the user's settings (such as the UI language) | — |
+| **`.deb` dependencies** | `jetson/scripts/build-deb.sh` | Only `librustdesk.so` of the official package is replaced; `gstreamer1.0-pipewire` (missing on 18.04) and the unused `curl` are dropped | — |
+
+- Hardware encoding is behind the `jetson` cargo feature. Without the L4T GStreamer encoders it falls back to software encoding.
+- The disable switches are mainly for testing. For the system service they have to be set in the service environment (`sudo systemctl edit rustdesk`); that has not been tested with this version.
+- The client needs no changes; verified with the official Windows RustDesk 1.5.3 client.
+
+## Measured results
+
+**Test machine:** Jetson Nano (Tegra210, 4 GB) · L4T R32.7.1 · Ubuntu 18.04 (Unity desktop) · 1920×1080 · LAN · official Windows 1.5.3 client
+
+**Method:** a 60 Hz animated workload on the desktop (`jetson/scripts/desktop-workload.py`), sampled with tegrastats for 100 s (`jetson/scripts/measure.sh`); client FPS read from the quality monitor. One run per codec.
+
+| Codec | Server encode time per frame | Client FPS | Process CPU | Host CPU | Bandwidth |
+|---|---:|---:|---:|---:|---:|
+| H.265 hardware | 13.8 ms | 28–30 | 42.4% | 44.7% | ~400 kB/s |
+| H.264 hardware | 13.3 ms | 29 | 42.4% | 45.0% | ~450 kB/s |
+| VP8 hardware | 15.9 ms | 28–29 | 41.6–42.0% | 44.1–44.8% | ~360–400 kB/s |
+| VP9 software | — | 6–7 | 95.5% | 51.7% | — |
+| AV1 software | — | 8–9 | 93.5% | 50.8% | ~50 kB/s |
+
+- **About 30 fps is a server-side ceiling, not a client setting.** With the client's custom FPS raised to 65, H.265 still runs at 28–31 fps: capture, conversion and waiting for the hardware encoder (~14 ms) run one after another, about 33 ms per frame.
+- **Features tested by hand:** keyboard input character by character (all shifted symbols), clipboard both ways (including Chinese text), file transfer both ways (8 MB random files, sha256 match), switching codecs during a session, busy-cursor display. The audio service starts and captures, but nobody listened to it.
+- Measurements and drag-latency data of the old 1.2.0 line are in [`jetson/archive-1.2.0/docs/BENCHMARK.md`](jetson/archive-1.2.0/docs/BENCHMARK.md): against official 1.2.0, FPS 20.6 → 28.0, `--server` CPU 120.8% → 41.2%, pointer lag while dragging 18 s → 10 ms.
+
+## Limitations
+
+- Tested on **one** Jetson Nano; every figure is a **single** run.
+- L4T R32 (Ubuntu 18.04, X11) only. No Wayland capture (18.04 lacks the PipeWire packages it needs).
+- Hardware encoding needs a width that is a multiple of 8 and an even height (1920×1080, 1280×720, 1024×768 work; 1366×768 falls back to software).
+- The server-side ceiling of about 30 fps, see above.
+- The release profile disables LTO and uses `codegen-units=16`, unlike upstream (4 GB of memory).
+- Not verified: connecting at the login screen (before anyone logs in), reconnecting after a reboot. Not measured: end-to-end latency, client decoding load, image quality, long-term stability, power.
+
+## Build from source
+
+Build `librustdesk.so` natively on the Nano, then swap it into the official package with `jetson/scripts/build-deb.sh`. Steps (in Chinese) are in [jetson/BUILD-1.5.3.md](jetson/BUILD-1.5.3.md). A full rebuild of the main crate takes about 20 minutes with `--jobs 2`.
+
+## Tuning
+
+These are system settings on the Jetson, not part of RustDesk, so installing the package does not apply them. The figures come from the 1.2.0 line.
+
+### Switch compton to the xrender backend
+
+JetPack's LXDE desktop starts the compositor as `compton --backend glx -b`; on the Nano the glx backend costs more than the choice of codec (1080p, H.265: glx 29.1 fps, xrender **34.0 fps**, host CPU 48.5% → 37.4%). To use xrender for the current user only:
+
+```bash
+mkdir -p ~/.config/autostart
+cat > ~/.config/autostart/nvlxde-compton.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Compton (X Compositor)
+Exec=compton --backend xrender -b
+OnlyShowIn=LXDE
+EOF
+pkill -x compton; compton --backend xrender -b
 ```
 
-### Arch (Manjaro)
+Delete that file and log in again to go back. Details: [`jetson/archive-1.2.0/docs/BENCHMARK.md`](jetson/archive-1.2.0/docs/BENCHMARK.md).
 
-```sh
-sudo pacman -Syu --needed unzip git cmake gcc curl wget yasm nasm zip make pkg-config clang gtk3 xdotool libxcb libxfixes alsa-lib pipewire
+### Chinese text shows as boxes in the UI
+
+RustDesk's Flutter UI on Linux only tries Roboto, Ubuntu, Cantarell, DejaVu Sans and a few others, none of which has CJK glyphs; official 1.5.3 behaves the same. The workaround copies the installed Noto Sans CJK TC font under the name "Cantarell":
+
+```bash
+pip3 install --user fonttools
+python3 jetson/scripts/make-cjk-font.py ~/rustdesk-cjk-font
+sudo jetson/scripts/install-cjk-font.sh ~/rustdesk-cjk-font
 ```
 
-### Install vcpkg
+Side effect: other programs that ask for Cantarell get this font. Undo with `sudo rm -r /usr/share/fonts/opentype/rustdesk-cjk && sudo fc-cache -f`.
 
-```sh
-git clone https://github.com/microsoft/vcpkg
-cd vcpkg
-git checkout 2023.04.15
-cd ..
-vcpkg/bootstrap-vcpkg.sh
-export VCPKG_ROOT=$HOME/vcpkg
-vcpkg/vcpkg install libvpx libyuv opus aom
-```
+## Repository layout
 
-### Fix libvpx (For Fedora)
+| Path | Contents |
+|---|---|
+| `libs/scrap/src/common/jetson.rs` | Tegra hardware encoding |
+| `jetson/BUILD-1.5.3.md` | Build, packaging and fallback testing |
+| `jetson/scripts/` | Packaging (`build-deb.sh`), measurement, CJK font |
+| `jetson/archive-1.2.0/` | Documents, patches, scripts and logs of the old 1.2.0 line (0.1.x) |
+| `CHANGELOG.md`, `VERSION` | This project's change log and version |
 
-```sh
-cd vcpkg/buildtrees/libvpx/src
-cd *
-./configure
-sed -i 's/CFLAGS+=-I/CFLAGS+=-fPIC -I/g' Makefile
-sed -i 's/CXXFLAGS+=-I/CXXFLAGS+=-fPIC -I/g' Makefile
-make
-cp libvpx.a $HOME/vcpkg/installed/x64-linux/lib/
-cd
-```
+## Versioning
 
-### Build
+`<upstream version>-nano.<own version>`, for example `1.5.3-nano.0.2.1`: the first part follows official RustDesk, the second is this project's major.feature.fix, which does not restart when the upstream base changes. The version built into the program stays at the official 1.5.3, which peers use during negotiation. The old 1.2.0 line is `0.1.x`, available from tags `v0.1.0`–`v0.1.2`.
 
-```sh
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-source $HOME/.cargo/env
-git clone --recurse-submodules https://github.com/rustdesk/rustdesk
-cd rustdesk
-mkdir -p target/debug
-wget https://raw.githubusercontent.com/c-smile/sciter-sdk/master/bin.lnx/x64/libsciter-gtk.so
-mv libsciter-gtk.so target/debug
-VCPKG_ROOT=$HOME/vcpkg cargo run
-```
+## Star history
 
-## How to build with Docker
-
-Begin by cloning the repository and building the Docker container:
-
-```sh
-git clone https://github.com/rustdesk/rustdesk
-cd rustdesk
-git submodule update --init --recursive
-docker build -t "rustdesk-builder" .
-```
-
-Then, each time you need to build the application, run the following command:
-
-```sh
-docker run --rm -it -v $PWD:/home/user/rustdesk -v rustdesk-git-cache:/home/user/.cargo/git -v rustdesk-registry-cache:/home/user/.cargo/registry -e PUID="$(id -u)" -e PGID="$(id -g)" rustdesk-builder
-```
-
-Note that the first build may take longer before dependencies are cached, subsequent builds will be faster. Additionally, if you need to specify different arguments to the build command, you may do so at the end of the command in the `<OPTIONAL-ARGS>` position. For instance, if you wanted to build an optimized release version, you would run the command above followed by `--release`. The resulting executable will be available in the target folder on your system, and can be run with:
-
-```sh
-target/debug/rustdesk
-```
-
-Or, if you're running a release executable:
-
-```sh
-target/release/rustdesk
-```
-
-Please ensure that you run these commands from the root of the RustDesk repository, or the application may not find the required resources. Also note that other cargo subcommands such as `install` or `run` are not currently supported via this method as they would install or run the program inside the container instead of the host.
-
-## File Structure
-
-- **[libs/hbb_common](https://github.com/rustdesk/rustdesk/tree/master/libs/hbb_common)**: video codec, config, tcp/udp wrapper, and some other utility functions shared with the server
-- **[libs/base](https://github.com/rustdesk/rustdesk/tree/master/libs/base)**: protobuf, fs functions for file transfer, keyboard and platform code used only by this app
-- **[libs/scrap](https://github.com/rustdesk/rustdesk/tree/master/libs/scrap)**: screen capture
-- **[libs/enigo](https://github.com/rustdesk/rustdesk/tree/master/libs/enigo)**: platform specific keyboard/mouse control
-- **[libs/clipboard](https://github.com/rustdesk/rustdesk/tree/master/libs/clipboard)**: file copy and paste implementation for Windows, Linux, macOS.
-- **[src/ui](https://github.com/rustdesk/rustdesk/tree/master/src/ui)**: obsolete Sciter UI (deprecated)
-- **[src/server](https://github.com/rustdesk/rustdesk/tree/master/src/server)**: audio/clipboard/input/video services, and network connections
-- **[src/client.rs](https://github.com/rustdesk/rustdesk/tree/master/src/client.rs)**: start a peer connection
-- **[src/rendezvous_mediator.rs](https://github.com/rustdesk/rustdesk/tree/master/src/rendezvous_mediator.rs)**: Communicate with [rustdesk-server](https://github.com/rustdesk/rustdesk-server), wait for remote direct (TCP hole punching) or relayed connection
-- **[src/platform](https://github.com/rustdesk/rustdesk/tree/master/src/platform)**: platform specific code
-- **[flutter](https://github.com/rustdesk/rustdesk/tree/master/flutter)**: Flutter code for desktop and mobile
-
-## Screenshots
-
-![Connection Manager](https://github.com/rustdesk/rustdesk/assets/28412477/db82d4e7-c4bc-4823-8e6f-6af7eadf7651)
-
-![Connected to a Windows PC](https://github.com/rustdesk/rustdesk/assets/28412477/9baa91e9-3362-4d06-aa1a-7518edcbd7ea)
-
-![File Transfer](https://github.com/rustdesk/rustdesk/assets/28412477/39511ad3-aa9a-4f8c-8947-1cce286a46ad)
-
-![TCP Tunneling](https://github.com/rustdesk/rustdesk/assets/28412477/78e8708f-e87e-4570-8373-1360033ea6c5)
-
+[![Star History Chart](https://api.star-history.com/svg?repos=yeeN1234/Rustdesk-4-JetsonNano&type=Date)](https://star-history.com/#yeeN1234/Rustdesk-4-JetsonNano&Date)
