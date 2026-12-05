@@ -1753,6 +1753,25 @@ pub fn is_root() -> bool {
     crate::username() == "root"
 }
 
+/// Ubuntu 18.04's sudo (1.8.21) keeps the caller's HOME. `sudo rustdesk --option ...` then
+/// runs as root on the user's config directory: it leaves root-owned files there that the
+/// user's `--server` cannot read, so it stops saving settings and rejects permanent-password
+/// changes. Under sudo, use root's own home, as newer sudo versions do by default.
+/// Must run before anything reads the config or opens the log.
+pub fn use_own_home_under_sudo() {
+    if std::env::var_os("SUDO_USER").map_or(true, |u| u.is_empty()) || !is_root() {
+        return;
+    }
+    let Some(home) = get_home_dir_trusted() else {
+        return;
+    };
+    if std::env::var_os("HOME").map_or(true, |h| Path::new(&h) != home) {
+        std::env::set_var("HOME", &home);
+    }
+    // `sudo -E` also keeps this one, which would point the config back at the user.
+    std::env::remove_var("XDG_CONFIG_HOME");
+}
+
 fn is_opensuse() -> bool {
     if let Ok(res) = run_cmds("cat /etc/os-release | grep opensuse") {
         if !res.is_empty() {
