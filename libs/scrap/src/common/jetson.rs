@@ -63,6 +63,29 @@ pub fn mark_h26x_failed() {
     H26X_FAILED.store(true, Ordering::Relaxed);
 }
 
+// Fault injection for testing the fallback paths, compiled only with the
+// `jetson-fault-test` feature. RUSTDESK_JETSON_FAULT=<codec>:<when>, where codec is
+// vp8, h264 or h265 and when is `init` (creating the encoder fails) or a frame
+// number (encoding fails from that frame on).
+#[cfg(feature = "jetson-fault-test")]
+fn injected_fault(codec: Codec, frame: Option<u64>) -> bool {
+    let spec = std::env::var("RUSTDESK_JETSON_FAULT").unwrap_or_default();
+    let mut it = spec.splitn(2, ':');
+    let (target, when) = (it.next().unwrap_or(""), it.next().unwrap_or(""));
+    let name = match codec {
+        Codec::Vp8 => "vp8",
+        Codec::H264 => "h264",
+        Codec::H265 => "h265",
+    };
+    if target != name {
+        return false;
+    }
+    match frame {
+        None => when == "init",
+        Some(n) => when.parse::<u64>().map_or(false, |at| n >= at),
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct JetsonEncoderConfig {
     pub h265: bool,
@@ -306,10 +329,19 @@ pub struct JetsonEncoder {
     kbps: u32, // currently set on the encoder
     keyint: Option<usize>,
     stats: Stats,
+    #[cfg(feature = "jetson-fault-test")]
+    frames: u64,
 }
 
 impl JetsonEncoder {
     fn encode(&mut self, yuv: &[u8], ms: i64) -> ResultType<VideoFrame> {
+        #[cfg(feature = "jetson-fault-test")]
+        {
+            self.frames += 1;
+            if injected_fault(self.codec, Some(self.frames)) {
+                return Err(anyhow!("injected encode fault at frame {}", self.frames));
+            }
+        }
         let data = self.pipeline.encode(yuv, ms)?;
         let key = match self.codec {
             Codec::Vp8 => {
@@ -386,6 +418,10 @@ impl EncoderApi for JetsonEncoder {
             }
             _ => return Err(anyhow!("encoder type mismatch")),
         };
+        #[cfg(feature = "jetson-fault-test")]
+        if injected_fault(codec, None) {
+            return Err(anyhow!("injected {} init fault", codec.name()));
+        }
         let kbps = codec.kbps(width, height, quality);
         Ok(Self {
             codec,
@@ -395,6 +431,8 @@ impl EncoderApi for JetsonEncoder {
             kbps,
             keyint,
             stats: Stats::new(),
+            #[cfg(feature = "jetson-fault-test")]
+            frames: 0,
         })
     }
 

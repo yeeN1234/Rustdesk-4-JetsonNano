@@ -1782,12 +1782,20 @@ where
     }
 
     let xdg = &format!("XDG_RUNTIME_DIR=/run/user/{uid}");
+    // sudo before 1.8.29 (Ubuntu 18.04) keeps the service's HOME=/root, so the
+    // connection manager, running as the user, cannot read the user's settings
+    // (e.g. the UI language) and falls back to defaults. -H sets HOME to the
+    // user's home, as newer sudo does by default. --server gets HOME in `envs`.
+    let set_home = arg.first().map_or(false, |a| a.starts_with("--cm"));
     if *SUDO_E_PRESERVES_ENV {
         // Original logic: use sudo -E to preserve environment
         let mut args = vec![xdg, "-u", &username, cmd.to_str().unwrap_or("")];
         args.append(&mut arg.clone());
         // -E is required to preserve env
         args.insert(0, "-E");
+        if set_home {
+            args.insert(0, "-H");
+        }
         let task = Command::new("sudo").envs(envs).args(args).spawn()?;
         Ok(Some(task))
     } else {
@@ -1812,6 +1820,9 @@ where
         }
 
         let mut sudo = Command::new("sudo");
+        if set_home {
+            sudo.arg("-H");
+        }
         sudo.arg("-u").arg(&username).arg("--").arg("env").arg(xdg);
 
         for (k, v) in envs {
