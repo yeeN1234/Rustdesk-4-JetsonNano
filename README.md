@@ -114,7 +114,7 @@ sudo rustdesk --password <permanent-password>
 - Hardware encoding needs a width that is a multiple of 8 and an even height (1920×1080, 1280×720, 1024×768 work; 1366×768 falls back to software).
 - The server-side ceiling of about 30 fps, see above.
 - The release profile disables LTO and uses `codegen-units=16`, unlike upstream (4 GB of memory).
-- Not verified: connecting at the login screen (before anyone logs in), reconnecting after a reboot. Not measured: end-to-end latency, client decoding load, image quality, long-term stability, power.
+- Not verified: running as the system service after installing the `.deb` (the figures and feature tests above come from running it directly as the desktop user; for the package itself it is confirmed that it needs no extra downloads, that every library resolves after unpacking and that the program starts), connecting at the login screen (before anyone logs in), reconnecting after a reboot, hardware-failure fallback during a client session (tested at the encoder level, see [BUILD-1.5.3.md](jetson/BUILD-1.5.3.md)). Not measured: end-to-end latency, client decoding load, image quality, long-term stability, power.
 
 ## Build from source
 
