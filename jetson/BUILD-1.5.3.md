@@ -29,7 +29,7 @@ cargo build --release --locked --jobs 2 --lib --features flutter,unix-file-copy-
 ## 打包 .deb
 
 ```bash
-bash jetson/scripts/build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/liblibrustdesk.so 1.5.3-nano.0.2.1 out/
+bash jetson/scripts/build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/liblibrustdesk.so 1.5.3-nano.0.2.2 out/
 ```
 
 腳本只換掉官方安裝包裡的 `librustdesk.so`、改寫 control（版本、說明、依賴），安裝腳本與 systemd 服務沿用官方。

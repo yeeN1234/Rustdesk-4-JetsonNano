@@ -54,7 +54,7 @@ One `.deb` to install · hardware VP8 / H.264 / H.265 · no more pointer lag whi
 Download `rustdesk-<version>-jetson-arm64.deb` from [Releases](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases), then on the Nano:
 
 ```bash
-sudo apt install ./rustdesk-1.5.3-nano.0.2.1-jetson-arm64.deb
+sudo apt install ./rustdesk-1.5.3-nano.0.2.2-jetson-arm64.deb
 ```
 
 - The package is named `rustdesk`, like the official one, and replaces it; your ID, password and server settings are kept.
@@ -74,6 +74,8 @@ sudo rustdesk --option key <server-public-key>
 sudo rustdesk --password <permanent-password>
 ```
 
+With 0.2.1 these commands left root-owned files in the user's config directory; see 0.2.2 in the [CHANGELOG](CHANGELOG.md) for what to do after upgrading.
+
 ## What changed
 
 | Change | Where | Notes | Disable with |
@@ -83,6 +85,7 @@ sudo rustdesk --password <permanent-password>
 | **Pointer-move coalescing** | `src/server/connection.rs` | Only the newest of consecutive queued pointer moves is injected; buttons and wheel keep their order. Fixes the remote pointer falling further and further behind while dragging a window | `RUSTDESK_MOUSE_COALESCE=0` |
 | **Animated cursors** | `src/platform/linux.rs` | Busy pointers (the arrow-and-spinner shown while an app starts) are read frame by frame from the cursor theme through libXcursor. XFixes reports them as a blank 1×1 image, which made the pointer vanish | — |
 | **`--cm` runs with the user's HOME** | `src/platform/linux.rs` | The connection manager is started with `sudo -H`; Ubuntu 18.04's sudo otherwise keeps `HOME=/root`, so it could not read the user's settings (such as the UI language) | — |
+| **`sudo rustdesk` uses root's HOME** | `src/platform/linux.rs`, `src/core_main.rs` | Ubuntu 18.04's sudo keeps the user's HOME, so `sudo rustdesk --option` / `--password` used to leave root-owned files in the user's config directory; the `--server` running as the user could not read them, stopped saving settings and rejected the permanent password | — |
 | **`.deb` dependencies** | `jetson/scripts/build-deb.sh` | Only `librustdesk.so` of the official package is replaced; `gstreamer1.0-pipewire` (missing on 18.04) and the unused `curl` are dropped | — |
 
 - Hardware encoding is behind the `jetson` cargo feature. Without the L4T GStreamer encoders it falls back to software encoding.
@@ -114,7 +117,8 @@ sudo rustdesk --password <permanent-password>
 - Hardware encoding needs a width that is a multiple of 8 and an even height (1920×1080, 1280×720, 1024×768 work; 1366×768 falls back to software).
 - The server-side ceiling of about 30 fps, see above.
 - The release profile disables LTO and uses `codegen-units=16`, unlike upstream (4 GB of memory).
-- Not verified: running as the system service after installing the `.deb` (the figures and feature tests above come from running it directly as the desktop user; for the package itself it is confirmed that it needs no extra downloads, that every library resolves after unpacking and that the program starts), connecting at the login screen (before anyone logs in), reconnecting after a reboot, hardware-failure fallback during a client session (tested at the encoder level, see [BUILD-1.5.3.md](jetson/BUILD-1.5.3.md)). Not measured: end-to-end latency, client decoding load, image quality, long-term stability, power.
+- System service: with 0.2.2 it is tested that the `.deb` upgrades from 0.2.1 without downloads, that the service is enabled and runs, that `--server` and the connection manager start as the desktop user with the user's HOME, and that `sudo rustdesk --option` / `--password` work. **Video encoding in a session authorized through the service has not been tested yet**; the figures and feature tests above come from running it directly as the desktop user.
+- Not verified: connecting at the login screen (before anyone logs in), reconnecting after a reboot, hardware-failure fallback during a client session (tested at the encoder level, see [BUILD-1.5.3.md](jetson/BUILD-1.5.3.md)). Not measured: end-to-end latency, client decoding load, image quality, long-term stability, power.
 
 ## Build from source
 
@@ -166,7 +170,7 @@ Side effect: other programs that ask for Cantarell get this font. Undo with `sud
 
 ## Versioning
 
-`<upstream version>-nano.<own version>`, for example `1.5.3-nano.0.2.1`: the first part follows official RustDesk, the second is this project's major.feature.fix, which does not restart when the upstream base changes. The version built into the program stays at the official 1.5.3, which peers use during negotiation. The old 1.2.0 line is `0.1.x`, available from tags `v0.1.0`–`v0.1.2`; its package is in release [`v0.1.2`](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/tag/v0.1.2).
+`<upstream version>-nano.<own version>`, for example `1.5.3-nano.0.2.2`: the first part follows official RustDesk, the second is this project's major.feature.fix, which does not restart when the upstream base changes. The version built into the program stays at the official 1.5.3, which peers use during negotiation. The old 1.2.0 line is `0.1.x`, available from tags `v0.1.0`–`v0.1.2`; its package is in release [`v0.1.2`](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/tag/v0.1.2).
 
 ## Star history
 
