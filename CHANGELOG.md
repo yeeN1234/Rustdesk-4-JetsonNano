@@ -8,7 +8,7 @@
 - 修正：Ubuntu 18.04 的 sudo（1.8.21）保留呼叫者的 HOME，`sudo rustdesk --option`／`--password`／`--get-id` 因此以 root 身分寫進使用者的 `~/.config/rustdesk`，留下 root 擁有的 `RustDesk2.toml`（權限 600）。使用者的 `--server` 讀不到它之後不再儲存設定，也拒絕變更永久密碼（指令印出 `Changing permanent password was rejected by daemon`）。現在在 sudo 底下以 root 執行時改用 root 自己的 HOME，跟較新版 sudo 的預設相同（`src/platform/linux.rs`、`src/core_main.rs`）。
 - 用 0.2.1 跑過上述 sudo 指令的機器：升級後把 root 擁有的 `~/.config/rustdesk/RustDesk2.toml` 移開（`mv` 即可，不需 sudo；檔內的設定會一併拿掉），再重新執行設定指令。`~/.local/share/logs/RustDesk/` 底下 root 擁有的 `option`、`password`、`get-id` 是 0.2.1 留下的記錄檔目錄，0.2.2 不再寫入。
 
-在同一台 Nano 以 `apt install` 從 0.2.1 升級（不需下載套件）。系統服務啟用並執行，root 的 `--service` 以使用者身分啟動 `--server`，HOME 是使用者的家目錄。`sudo rustdesk --option`／`--password` 不加 `-H` 也成功，設定讀回相符，使用者目錄下不再出現新的 root 擁有檔案。客戶端經自架伺服器找得到這台，連線時 `--server` 以使用者身分啟動連線管理視窗，HOME 與介面語言都是使用者的。經服務授權連線後的畫面編碼還沒實測。
+在同一台 Nano 以 `apt install` 從 0.2.1 升級（不需下載套件）。系統服務啟用並執行，root 的 `--service` 以使用者身分啟動 `--server`，HOME 是使用者的家目錄。`sudo rustdesk --option`／`--password` 不加 `-H` 也成功，設定讀回相符，使用者目錄下不再出現新的 root 擁有檔案。客戶端經自架伺服器找得到這台，連線時 `--server` 以使用者身分啟動連線管理視窗，HOME 與介面語言都是使用者的。經服務以密碼連線後，H.264、H.265、VP8 都由硬體編碼（客戶端品質監測顯示對應的編碼），「自動」選 H.265；60 Hz 動態負載下 H.265 約 29 fps、每張約 14 ms，VP8 約 29 fps、約 16 ms。
 
 ## 0.2.1（RustDesk 1.5.3）— 2026-12-05
 
