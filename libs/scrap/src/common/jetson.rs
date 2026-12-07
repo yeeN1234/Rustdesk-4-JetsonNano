@@ -63,6 +63,22 @@ pub fn mark_h26x_failed() {
     H26X_FAILED.store(true, Ordering::Relaxed);
 }
 
+thread_local! {
+    // Set when Encoder::new on this thread replaced an H.264/H.265 encoder that failed to
+    // start with VP8.
+    static INIT_FALLBACK: std::cell::Cell<bool> = std::cell::Cell::new(false);
+}
+
+pub(crate) fn note_init_fallback() {
+    INIT_FALLBACK.with(|f| f.set(true));
+}
+
+/// Whether the last Encoder::new on this thread fell back from H.264/H.265 to VP8.
+/// Reading it clears it.
+pub fn take_init_fallback() -> bool {
+    INIT_FALLBACK.with(|f| f.replace(false))
+}
+
 // Fault injection for testing the fallback paths, compiled only with the
 // `jetson-fault-test` feature. RUSTDESK_JETSON_FAULT=<codec>:<when>, where codec is
 // vp8, h264 or h265 and when is `init` (creating the encoder fails) or a frame

@@ -1093,6 +1093,14 @@ fn setup_encoder(
     let recorder = get_recorder(record_incoming, display_idx, source == VideoSource::Camera);
     let use_i444 = Encoder::use_i444(&encoder_cfg);
     let encoder = Encoder::new(encoder_cfg.clone(), use_i444)?;
+    // Encoder::new replaces a Jetson H.264/H.265 encoder that fails to start with VP8. Report
+    // VP8 then, or the loop sees the codec change and builds the same VP8 encoder again.
+    #[cfg(feature = "jetson")]
+    let codec_format = if scrap::jetson::take_init_fallback() {
+        CodecFormat::VP8
+    } else {
+        codec_format
+    };
     Ok((encoder, encoder_cfg, codec_format, use_i444, recorder))
 }
 
