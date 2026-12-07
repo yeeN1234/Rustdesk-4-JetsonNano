@@ -3,6 +3,14 @@
 版本號格式：`官方版本-nano.自己的版本`（大版本.新功能.修正），例如 `1.5.3-nano.0.2.0`。
 程式內建的版本號維持官方的 1.5.3。0.1.x 以官方 1.2.0 為基底（tag `v0.1.0`～`v0.1.2`），紀錄在本檔最後，當時的文件與補丁在 `jetson/archive-1.2.0/`。
 
+## 0.2.3（RustDesk 1.5.3）— 2026-12-07
+
+- 修正：H.264／H.265 硬體編碼器建立失敗、改用 VP8 時，視訊服務把這次替換當成協商結果改變，又重建一次同樣的 VP8 編碼器（日誌多一行 `switch due to codec changed` 與 `Error of monitor0 service: SWITCH`）。現在建立時就以 VP8 記錄（`libs/scrap/src/common/codec.rs`、`jetson.rs`、`src/server/video_service.rs`）。
+- 變更：發行的 `librustdesk.so` 幾乎不再含建置機的目錄。0.2.2 有 1164 個字串帶著建置時的絕對路徑（含使用者名稱）：Rust 的 panic 位置、kcp 的 C assert 訊息，以及 x11-dl 載入函式庫時第一個搜尋的目錄。現在 Rust 路徑以 `--remap-path-prefix` 改寫，C 原始檔以相對路徑編譯（`jetson/scripts/relsrc-cc.sh`），x11-dl 的目錄指向系統的 `/usr/lib/aarch64-linux-gnu`。做法見 `jetson/BUILD-1.5.3.md`。
+- 尚未處理：剩下 5 個字串來自一併編譯的 OpenSSL，記錄它的安裝目錄（engines、modules）與編譯指令，仍含建置目錄。要去掉得把建置目錄放在不含使用者名稱的位置，留待之後的版本。
+
+在同一台 Nano（L4T R32.7.6、1920×1080）以 `apt install` 從 0.2.2 升級，系統服務啟用並執行，`--server` 以使用者身分啟動。客戶端經服務連線，H.264、H.265、VP8 都由硬體編碼（客戶端品質監測顯示對應的編碼），「自動」選 H.265。依賴與連結的函式庫與 0.2.2 相同。回退修正以 `jetson-fault-test` 版加 `RUSTDESK_JETSON_FAULT=h265:init` 經客戶端連線驗證：H.265 建立失敗後改用硬體 VP8，整段連線只建立這兩次編碼器，不再出現 `switch due to codec changed`。
+
 ## 0.2.2（RustDesk 1.5.3）— 2026-12-05
 
 - 修正：Ubuntu 18.04 的 sudo（1.8.21）保留呼叫者的 HOME，`sudo rustdesk --option`／`--password`／`--get-id` 因此以 root 身分寫進使用者的 `~/.config/rustdesk`，留下 root 擁有的 `RustDesk2.toml`（權限 600）。使用者的 `--server` 讀不到它之後不再儲存設定，也拒絕變更永久密碼（指令印出 `Changing permanent password was rejected by daemon`）。現在在 sudo 底下以 root 執行時改用 root 自己的 HOME，跟較新版 sudo 的預設相同（`src/platform/linux.rs`、`src/core_main.rs`）。

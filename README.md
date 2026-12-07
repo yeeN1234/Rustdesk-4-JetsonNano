@@ -54,7 +54,7 @@ One `.deb` to install · hardware VP8 / H.264 / H.265 · no more pointer lag whi
 Download `rustdesk-<version>-jetson-arm64.deb` from [Releases](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases), then on the Nano:
 
 ```bash
-sudo apt install ./rustdesk-1.5.3-nano.0.2.2-jetson-arm64.deb
+sudo apt install ./rustdesk-1.5.3-nano.0.2.3-jetson-arm64.deb
 ```
 
 - The package is named `rustdesk`, like the official one, and replaces it; your ID, password and server settings are kept.
@@ -170,7 +170,7 @@ Side effect: other programs that ask for Cantarell get this font. Undo with `sud
 
 ## Versioning
 
-`<upstream version>-nano.<own version>`, for example `1.5.3-nano.0.2.2`: the first part follows official RustDesk, the second is this project's major.feature.fix, which does not restart when the upstream base changes. The version built into the program stays at the official 1.5.3, which peers use during negotiation. The old 1.2.0 line is `0.1.x`, available from tags `v0.1.0`–`v0.1.2`; its package is in release [`v0.1.2`](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/tag/v0.1.2).
+`<upstream version>-nano.<own version>`, for example `1.5.3-nano.0.2.3`: the first part follows official RustDesk, the second is this project's major.feature.fix, which does not restart when the upstream base changes. The version built into the program stays at the official 1.5.3, which peers use during negotiation. The old 1.2.0 line is `0.1.x`, available from tags `v0.1.0`–`v0.1.2`; its package is in release [`v0.1.2`](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/tag/v0.1.2).
 
 ## Star history
 

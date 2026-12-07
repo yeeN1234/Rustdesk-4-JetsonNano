@@ -172,7 +172,7 @@ impl Encoder {
                         log::warn!("Jetson H.264/H.265 initialization failed, using VP8: {e}");
                         crate::jetson::mark_h26x_failed();
                         jetson_fallback_to_vp8();
-                        Encoder::new(
+                        let vp8 = Encoder::new(
                             EncoderCfg::VPX(VpxEncoderConfig {
                                 width: width as _,
                                 height: height as _,
@@ -181,7 +181,9 @@ impl Encoder {
                                 keyframe_interval,
                             }),
                             false,
-                        )
+                        )?;
+                        crate::jetson::note_init_fallback();
+                        Ok(vp8)
                     }
                 }
             }
