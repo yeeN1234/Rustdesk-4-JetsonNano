@@ -54,13 +54,18 @@
 到 [Releases](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases) 下載 `rustdesk-<版本>-jetson-arm64.deb`，在 Nano 上：
 
 ```bash
-sudo apt install ./rustdesk-1.5.3-nano.0.2.4-jetson-arm64.deb
+sha256sum rustdesk-1.5.3-nano.0.2.5-jetson-arm64.deb    # 與 Release 附的 SHA256SUMS 比對（可略過）
+sudo apt install ./rustdesk-1.5.3-nano.0.2.5-jetson-arm64.deb
+systemctl is-active rustdesk                            # 顯示 active 即安裝成功
 ```
 
+- 檔名前的 `./` 不能省，否則 apt 會把它當成套件名稱去找。請用 `apt install`，不要用 `dpkg -i`。
 - 套件名稱與官方相同（`rustdesk`），會取代已安裝的官方版本；ID、密碼、伺服器等設定保留。
 - 安裝後 `rustdesk` 系統服務會啟用並啟動，開機自動執行。
 - 依賴都是 L4T 映像內建的套件，離線也能安裝。
 - 移除：`sudo apt remove rustdesk`（`purge` 會一併刪除 `/root/.config/rustdesk`）。
+- 升級：下載新版 `.deb`，再執行一次同樣的 `apt install`。從 0.2.4 以前的版本升上來時會出現一行 `rm: cannot remove '/etc/systemd/system/rustdesk.service'`，是舊版自己的移除腳本印的，不影響結果；從 0.2.5 以後的版本升級不會出現。
+- 沒有自動更新，新版要自己到 Releases 下載。RustDesk 內建的更新檢查對象是官方版本，不是本專案（在 Nano 上的行為未驗證）；官方的 arm64 安裝包在 Ubuntu 18.04 上無法使用，請勿從那裡更新。
 
 > [!IMPORTANT]
 > 用過本專案舊版（1.2.0 線）`install-permanent.sh` 的機器，先移除它留下的 systemd drop-in，否則服務仍會啟動舊執行檔：
@@ -170,7 +175,7 @@ sudo jetson/scripts/install-cjk-font.sh ~/rustdesk-cjk-font
 
 ## 版本號
 
-`官方版本-nano.自己的版本`，例如 `1.5.3-nano.0.2.4`：前段跟著官方 RustDesk，後段是本專案的「大版本.新功能.修正」，換官方基底時不歸零。程式內建的版本號維持官方的 1.5.3（連線協商用）。舊版 1.2.0 線為 `0.1.x`，可從 tag `v0.1.0`～`v0.1.2` 取得，安裝包在 Release [`v0.1.2`](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/tag/v0.1.2)。
+`官方版本-nano.自己的版本`，例如 `1.5.3-nano.0.2.5`：前段跟著官方 RustDesk，後段是本專案的「大版本.新功能.修正」，換官方基底時不歸零。程式內建的版本號維持官方的 1.5.3（連線協商用）。舊版 1.2.0 線為 `0.1.x`，可從 tag `v0.1.0`～`v0.1.2` 取得，安裝包在 Release [`v0.1.2`](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/tag/v0.1.2)。
 
 ## 星星數變化
 

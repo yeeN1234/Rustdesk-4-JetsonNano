@@ -54,13 +54,18 @@ One `.deb` to install · hardware VP8 / H.264 / H.265 · no more pointer lag whi
 Download `rustdesk-<version>-jetson-arm64.deb` from [Releases](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases), then on the Nano:
 
 ```bash
-sudo apt install ./rustdesk-1.5.3-nano.0.2.4-jetson-arm64.deb
+sha256sum rustdesk-1.5.3-nano.0.2.5-jetson-arm64.deb    # compare with SHA256SUMS from the release (optional)
+sudo apt install ./rustdesk-1.5.3-nano.0.2.5-jetson-arm64.deb
+systemctl is-active rustdesk                            # prints "active" when the install worked
 ```
 
+- Keep the `./` in front of the file name, or apt looks for a package of that name. Use `apt install`, not `dpkg -i`.
 - The package is named `rustdesk`, like the official one, and replaces it; your ID, password and server settings are kept.
 - The `rustdesk` system service is enabled and started, so it runs at every boot.
 - All dependencies ship with the stock L4T image, so it installs offline.
 - Remove with `sudo apt remove rustdesk` (`purge` also deletes `/root/.config/rustdesk`).
+- To upgrade, download the new `.deb` and run the same `apt install` again. Upgrading from 0.2.4 or older prints one line, `rm: cannot remove '/etc/systemd/system/rustdesk.service'`, from the old version's own removal script; it does not affect the result, and upgrades from 0.2.5 or later do not print it.
+- There is no automatic update; get new versions from Releases. RustDesk's built-in update check looks at official releases, not this project (its behaviour on the Nano is untested), and the official arm64 package does not work on Ubuntu 18.04, so do not update from there.
 
 > [!IMPORTANT]
 > If you used `install-permanent.sh` from this project's old 1.2.0 line, remove its systemd drop-in first, or the service keeps starting the old binary:
@@ -170,7 +175,7 @@ Side effect: other programs that ask for Cantarell get this font. Undo with `sud
 
 ## Versioning
 
-`<upstream version>-nano.<own version>`, for example `1.5.3-nano.0.2.4`: the first part follows official RustDesk, the second is this project's major.feature.fix, which does not restart when the upstream base changes. The version built into the program stays at the official 1.5.3, which peers use during negotiation. The old 1.2.0 line is `0.1.x`, available from tags `v0.1.0`–`v0.1.2`; its package is in release [`v0.1.2`](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/tag/v0.1.2).
+`<upstream version>-nano.<own version>`, for example `1.5.3-nano.0.2.5`: the first part follows official RustDesk, the second is this project's major.feature.fix, which does not restart when the upstream base changes. The version built into the program stays at the official 1.5.3, which peers use during negotiation. The old 1.2.0 line is `0.1.x`, available from tags `v0.1.0`–`v0.1.2`; its package is in release [`v0.1.2`](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/tag/v0.1.2).
 
 ## Star history
 
