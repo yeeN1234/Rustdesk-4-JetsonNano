@@ -3,6 +3,17 @@
 版本號格式：`官方版本-nano.自己的版本`（大版本.新功能.修正），例如 `1.5.3-nano.0.2.0`。
 程式內建的版本號維持官方的 1.5.3。0.1.x 以官方 1.2.0 為基底（tag `v0.1.0`～`v0.1.2`），紀錄在本檔最後，當時的文件與補丁在 `jetson/archive-1.2.0/`。
 
+## 0.2.5（RustDesk 1.5.3）— 2026-12-08
+
+- 修正：升級時不再印出兩行看似錯誤的訊息。安裝腳本沿用官方安裝包，`jetson/scripts/build-deb.sh` 打包時改其中兩行：
+  - `prerm` 刪服務檔的 `rm` 改成 `rm -f`。官方腳本刪兩個位置，但只有 `/usr/lib/systemd/system/` 有檔案，另一個位置每次都印 `rm: cannot remove '/etc/systemd/system/rustdesk.service'`。
+  - `preinst` 停止服務那行的輸出不顯示。升級時舊版的 `prerm` 已停止服務並刪掉服務檔，再停一次會印 `Failed to stop rustdesk.service: Unit rustdesk.service not loaded`。
+- 官方腳本的這兩行若與預期不同，打包會中止，不會漏改。
+- 文件：README 的安裝一節補上核對 SHA256、確認服務、升級方式與沒有自動更新的說明。
+- `librustdesk.so` 與 0.2.4 是同一個檔案。
+
+`rm` 那行是被換掉的舊版自己印的，所以從 0.2.4 升到 0.2.5 還會出現一次，之後的升級才沒有。在同一台 Nano（L4T R32.7.6）實測：0.2.4 升到套用同樣修改的測試包（版本 0.2.4.1）只剩 `rm` 那行，再升到 0.2.5 兩行都沒有；兩次升級後服務都啟用並執行，`--server` 以使用者身分啟動，設定檔未變動。這一版沒有重測連線與編碼。
+
 ## 0.2.4（RustDesk 1.5.3）— 2026-12-08
 
 - 變更：發行的 `librustdesk.so` 不再含建置機的目錄。0.2.3 剩下的 5 個字串來自一併編譯的 OpenSSL：engines 與 modules 的預設目錄原本指向建置時 `target/` 底下的暫時安裝目錄，現在是 `/usr/local/lib/engines-3`、`/usr/local/lib/ossl-modules`（OpenSSL 自己編譯時的預設位置）；記錄的編譯指令不再帶編譯器的絕對路徑（`jetson/scripts/relsrc-cc.sh`）。

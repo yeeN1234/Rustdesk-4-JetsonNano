@@ -4,7 +4,8 @@
 # 用法：build-deb.sh <官方.deb> <liblibrustdesk.so> <版本> [輸出目錄]
 # 例：  build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/liblibrustdesk.so 1.5.3-nano.0.2.1 out
 #
-# 只換掉 usr/share/rustdesk/lib/librustdesk.so、改寫 control，其餘檔案與安裝腳本沿用官方安裝包。
+# 只換掉 usr/share/rustdesk/lib/librustdesk.so、改寫 control，其餘檔案沿用官方安裝包；
+# 安裝腳本也沿用，只改 prerm、preinst 各一行，收掉升級時多餘的訊息。
 # 不會放入任何設定檔或伺服器金鑰。需要 dpkg-deb 1.19 以上（Ubuntu 18.04 即可）。
 set -euo pipefail
 
@@ -36,6 +37,17 @@ root=$work/root
 dpkg-deb -x "$official" "$root"
 dpkg-deb -e "$official" "$root/DEBIAN"
 grep -q "^Version: $upstream\$" "$root/DEBIAN/control" || { echo "官方安裝包不是 $upstream 版" >&2; exit 1; }
+
+# 官方 prerm 會刪兩個位置的服務檔，但 postinst 只裝到 /usr/lib/systemd/system；
+# 另一個位置沒有檔案時 rm 會印「cannot remove」，改用 rm -f。
+svc='/etc/systemd/system/rustdesk.service /usr/lib/systemd/system/rustdesk.service'
+sed -i "s#^\([[:space:]]*\)rm $svc || true\$#\1rm -f $svc || true#" "$root/DEBIAN/prerm"
+grep -q "rm -f $svc" "$root/DEBIAN/prerm" || { echo "官方 prerm 的內容和預期不同，未能改成 rm -f" >&2; exit 1; }
+
+# 升級時舊版的 prerm 已停止服務並刪掉服務檔，preinst 再停一次會印
+# 「Failed to stop rustdesk.service: Unit rustdesk.service not loaded」；照樣執行，只把訊息收掉。
+sed -i 's#^\([[:space:]]*\)service rustdesk stop || true$#\1service rustdesk stop >/dev/null 2>\&1 || true#' "$root/DEBIAN/preinst"
+grep -q 'service rustdesk stop >/dev/null 2>&1 || true' "$root/DEBIAN/preinst" || { echo "官方 preinst 的內容和預期不同，未能收掉停止服務的訊息" >&2; exit 1; }
 
 # 安裝包只應含 usr/ 底下的程式與資源。
 extra=$(cd "$root" && find . -mindepth 1 -maxdepth 1 ! -name usr ! -name DEBIAN)
