@@ -3,6 +3,14 @@
 版本號格式：`官方版本-nano.自己的版本`（大版本.新功能.修正），例如 `1.5.3-nano.0.2.0`。
 程式內建的版本號維持官方的 1.5.3。0.1.x 以官方 1.2.0 為基底（tag `v0.1.0`～`v0.1.2`），紀錄在本檔最後，當時的文件與補丁在 `jetson/archive-1.2.0/`。
 
+## 0.2.4（RustDesk 1.5.3）— 2026-12-08
+
+- 變更：發行的 `librustdesk.so` 不再含建置機的目錄。0.2.3 剩下的 5 個字串來自一併編譯的 OpenSSL：engines 與 modules 的預設目錄原本指向建置時 `target/` 底下的暫時安裝目錄，現在是 `/usr/local/lib/engines-3`、`/usr/local/lib/ossl-modules`（OpenSSL 自己編譯時的預設位置）；記錄的編譯指令不再帶編譯器的絕對路徑（`jetson/scripts/relsrc-cc.sh`）。
+- 新增：在 x86_64 電腦上用 Docker 交叉編譯的設定（`jetson/cross/`）。容器是 Ubuntu 18.04 加 gcc 7.5 的 aarch64 工具鏈，與 Nano 同版本。16 緒的桌機從零編譯約 7 分鐘、只改主程式約 2 分鐘，Nano 上只改主程式就要 20～33 分鐘。這一版的函式庫是交叉編譯的；做法見 `jetson/BUILD-1.5.3.md`。
+- 程式碼與 0.2.3 相同。
+
+交叉編譯的函式庫需要的 GLIBC（最高 2.27）、GLIBCXX（最高 3.4.21）與相依的 31 個函式庫都和 0.2.3 在 Nano 上編的相同。在同一台 Nano（L4T R32.7.6、1920×1080）以 `apt install` 從 0.2.3 升級，系統服務啟用並執行，`--server` 以使用者身分啟動。客戶端經服務連線，60 Hz 動態負載下 H.265、H.264、VP8 都由硬體編碼（約 30、31、29 fps，每張約 14、14、16.5 ms），「自動」選 H.265。這一版沒有重測回退路徑。
+
 ## 0.2.3（RustDesk 1.5.3）— 2026-12-07
 
 - 修正：H.264／H.265 硬體編碼器建立失敗、改用 VP8 時，視訊服務把這次替換當成協商結果改變，又重建一次同樣的 VP8 編碼器（日誌多一行 `switch due to codec changed` 與 `Error of monitor0 service: SWITCH`）。現在建立時就以 VP8 記錄（`libs/scrap/src/common/codec.rs`、`jetson.rs`、`src/server/video_service.rs`）。

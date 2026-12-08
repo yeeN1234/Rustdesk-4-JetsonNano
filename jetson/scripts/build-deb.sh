@@ -1,5 +1,5 @@
 #!/bin/bash
-# 由官方 RustDesk arm64 安裝包加上在 Jetson 上編譯的 librustdesk.so，做出 Jetson Nano 用的 .deb。
+# 由官方 RustDesk arm64 安裝包加上為 Jetson 編譯的 librustdesk.so，做出 Jetson Nano 用的 .deb。
 #
 # 用法：build-deb.sh <官方.deb> <liblibrustdesk.so> <版本> [輸出目錄]
 # 例：  build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/liblibrustdesk.so 1.5.3-nano.0.2.1 out
@@ -50,7 +50,7 @@ cat > "$doc/README.jetson" <<EOF
 RustDesk $upstream for Jetson Nano ($version) - unofficial build
 Source: https://github.com/yeeN1234/Rustdesk-4-JetsonNano
 
-librustdesk.so is rebuilt on L4T R32.7 (Ubuntu 18.04, GLIBC 2.27) with Tegra
+librustdesk.so is rebuilt for L4T R32.7 (Ubuntu 18.04, GLIBC 2.27) with Tegra
 hardware encoding (nvv4l2vp8enc / nvv4l2h264enc / nvv4l2h265enc through GStreamer);
 the user interface files are those of the official RustDesk $upstream arm64 package.
 

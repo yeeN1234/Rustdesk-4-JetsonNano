@@ -34,23 +34,51 @@ Rust 的 panic 位置、C 的 assert 訊息與 x11-dl 的函式庫目錄，都�
 ```bash
 export RUSTFLAGS="--remap-path-prefix=$HOME=/build --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$PWD=/rustdesk"
 install -D -m 755 jetson/scripts/relsrc-cc.sh ../tools/cc && ln -sf cc ../tools/c++
-export CC=$PWD/../tools/cc CXX=$PWD/../tools/c++
+export PATH="$(cd ../tools && pwd):$PATH" CC=cc CXX=c++
 ```
 
 - `--remap-path-prefix`：Rust 原始碼路徑改成 `/cargo/...`、`/rustdesk/...`，`$HOME` 那條收其餘路徑；同一路徑符合多條時以後面的為準。
 - `relsrc-cc.sh`：Ubuntu 18.04 的 gcc 7 沒有 `-fmacro-prefix-map`，改讓位於目前目錄底下的 C/C++ 原始檔以相對路徑傳給編譯器（例如 kcp 的 `ikcp.c`）。
+- 一併編譯的 OpenSSL 會記錄兩樣東西。一是 engines 與 modules 的目錄（`ENGINESDIR`、`MODULESDIR`），預設是它在 `target/` 底下的暫時安裝目錄；
+  `relsrc-cc.sh` 把這兩個定義改成 `/usr/local/lib/engines-3`、`/usr/local/lib/ossl-modules`，也就是 OpenSSL 自己編譯時的預設位置。
+  二是編譯指令，所以 `CC` 要寫成 `cc`、由 `PATH` 找到包裝腳本，不能寫絕對路徑。
 - X11 開發套件若不是裝在系統目錄（例如另外解開的 sysroot），x11-dl 會把那個目錄編進去當成載入函式庫時第一個搜尋的位置。
   把相關的 `.pc`（xcursor、xft、xinerama、xtst）複製一份、`libdir` 改成 `/usr/lib/aarch64-linux-gnu`，放在 `PKG_CONFIG_PATH`
   最前面；連結時仍經 `LIBRARY_PATH` 找到開發檔。
 
 改了 `RUSTFLAGS` 或 `CC` 會整個重編。編完用 `strings target/release/liblibrustdesk.so | grep "$HOME"` 檢查。
-0.2.3 還剩 5 個：一併編譯的 OpenSSL 記錄自己的安裝目錄（`ENGINESDIR`、`MODULESDIR`）與編譯指令，路徑在 `target/` 底下，
-上面的做法改不到。要完全去掉，得把原始碼與 `target/` 放在不含使用者名稱的目錄（例如 `/opt/build`）再編。
+應該沒有任何輸出。
+
+## 在 x86_64 電腦上交叉編譯
+
+Nano 只有 4 GB 記憶體，主程式只能用一兩個工作編，一次 20～33 分鐘。`jetson/cross/` 是在 x86_64 Linux 電腦上用 Docker
+編出同樣函式庫的設定，0.2.4 起的發行版用它編譯。電腦上只需要 Docker，其餘都在容器裡。
+
+```bash
+mkdir -p ~/rustdesk-cross/{image,tools,cargo,thirdparty} && cd ~/rustdesk-cross
+cp <原始碼>/jetson/cross/{Dockerfile,arm64-dev.txt} image/ && cp <原始碼>/jetson/cross/build.sh .
+docker build -t rustdesk-cross:bionic image/
+install -m 755 <原始碼>/jetson/scripts/relsrc-cc.sh tools/cc
+ln -sf cc tools/aarch64-linux-gnu-gcc && ln -sf cc tools/aarch64-linux-gnu-g++
+# src/ 放原始碼；thirdparty/vcpkg/installed/arm64-linux 放在 Nano 上編好的 libvpx、libyuv、opus、aom
+./build.sh            # 產物：src/target/aarch64-unknown-linux-gnu/release/liblibrustdesk.so
+```
+
+- 容器是 Ubuntu 18.04（x86_64）加 `crossbuild-essential-arm64`（gcc 7.5）與 arm64 的開發套件，版本與 Nano 的系統相同，
+  編出來的函式庫需要的 GLIBC、GLIBCXX 與相依函式庫和在 Nano 上編的一樣。
+- 建映像時 `libglib2.0-0`、`libgdk-pixbuf2.0-0`、`libgtk-3-0` 的安裝後腳本會印 `Exec format error`：它們要執行 arm64 的程式來產生快取檔。
+  編譯只用到標頭與函式庫檔，不受影響。
+- 原始碼掛在 `/rustdesk`、cargo 目錄掛在 `/cargo`，路徑本來就不含建置機的目錄，不必設 `RUSTFLAGS`；`tools/` 放在 `PATH` 最前面，
+  `relsrc-cc.sh` 依呼叫時的名稱轉給 `/usr/bin/aarch64-linux-gnu-gcc`。
+- pkg-config 的目錄要用目標專屬的 `PKG_CONFIG_LIBDIR_aarch64_unknown_linux_gnu`。設成不分目標的 `PKG_CONFIG_LIBDIR`，
+  編譯過程中在 x86_64 上執行的建置程式會找不到主機的 OpenSSL。
+- `build.sh [features] [jobs]`：預設 `flutter,unix-file-copy-paste,jetson`、10 個工作，以較低優先權執行。
+- 打包（`build-deb.sh`）與實測仍在 Nano 上做。
 
 ## 打包 .deb
 
 ```bash
-bash jetson/scripts/build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/liblibrustdesk.so 1.5.3-nano.0.2.3 out/
+bash jetson/scripts/build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/liblibrustdesk.so 1.5.3-nano.0.2.4 out/
 ```
 
 腳本只換掉官方安裝包裡的 `librustdesk.so`、改寫 control（版本、說明、依賴），安裝腳本與 systemd 服務沿用官方。
