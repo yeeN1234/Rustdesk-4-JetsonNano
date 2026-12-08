@@ -20,7 +20,7 @@
 
 - 官方 RustDesk 1.5.3 的 arm64 安裝包在 Jetson Nano（L4T R32.7、Ubuntu 18.04、GLIBC 2.27）上**無法使用**：
   依賴的 `gstreamer1.0-pipewire` 在 18.04 沒有，裝不起來；硬裝上去，`librustdesk.so` 也會因 `undefined symbol: fcntl64` 載入失敗。
-- 本專案在 Nano 上重編 `librustdesk.so`、加上 Tegra 硬體編碼，介面沿用官方 1.5.3，打包成可直接安裝的 `.deb`。
+- 本專案以 Nano 的系統版本重編 `librustdesk.so`、加上 Tegra 硬體編碼，介面沿用官方 1.5.3，打包成可直接安裝的 `.deb`。
 - 1080p、60 Hz 動態負載下：
 
 | 編碼（客戶端選擇） | 客戶端 FPS | RustDesk 程序 CPU（一顆核心＝100%） | 整機 CPU |
@@ -54,7 +54,7 @@
 到 [Releases](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases) 下載 `rustdesk-<版本>-jetson-arm64.deb`，在 Nano 上：
 
 ```bash
-sudo apt install ./rustdesk-1.5.3-nano.0.2.3-jetson-arm64.deb
+sudo apt install ./rustdesk-1.5.3-nano.0.2.4-jetson-arm64.deb
 ```
 
 - 套件名稱與官方相同（`rustdesk`），會取代已安裝的官方版本；ID、密碼、伺服器等設定保留。
@@ -122,7 +122,7 @@ sudo rustdesk --password <固定密碼>
 
 ## 從原始碼建置
 
-在 Nano 上原生編譯 `librustdesk.so`，再用 `jetson/scripts/build-deb.sh` 換進官方安裝包。步驟見 [jetson/BUILD-1.5.3.md](jetson/BUILD-1.5.3.md)。一次完整的主程式重編約 20 分鐘（`--jobs 2`）。
+在 Nano 上編譯 `librustdesk.so`，或在 x86_64 電腦上用 Docker 交叉編譯（`jetson/cross/`），再用 `jetson/scripts/build-deb.sh` 換進官方安裝包。步驟見 [jetson/BUILD-1.5.3.md](jetson/BUILD-1.5.3.md)。一次完整的主程式重編約 20 分鐘（`--jobs 2`）。
 
 ## 系統調校
 
@@ -170,7 +170,7 @@ sudo jetson/scripts/install-cjk-font.sh ~/rustdesk-cjk-font
 
 ## 版本號
 
-`官方版本-nano.自己的版本`，例如 `1.5.3-nano.0.2.3`：前段跟著官方 RustDesk，後段是本專案的「大版本.新功能.修正」，換官方基底時不歸零。程式內建的版本號維持官方的 1.5.3（連線協商用）。舊版 1.2.0 線為 `0.1.x`，可從 tag `v0.1.0`～`v0.1.2` 取得，安裝包在 Release [`v0.1.2`](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/tag/v0.1.2)。
+`官方版本-nano.自己的版本`，例如 `1.5.3-nano.0.2.4`：前段跟著官方 RustDesk，後段是本專案的「大版本.新功能.修正」，換官方基底時不歸零。程式內建的版本號維持官方的 1.5.3（連線協商用）。舊版 1.2.0 線為 `0.1.x`，可從 tag `v0.1.0`～`v0.1.2` 取得，安裝包在 Release [`v0.1.2`](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/tag/v0.1.2)。
 
 ## 星星數變化
 

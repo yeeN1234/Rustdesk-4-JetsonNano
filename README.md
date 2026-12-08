@@ -20,7 +20,7 @@ One `.deb` to install · hardware VP8 / H.264 / H.265 · no more pointer lag whi
 
 - The official RustDesk 1.5.3 arm64 package **does not work** on the Jetson Nano (L4T R32.7, Ubuntu 18.04, GLIBC 2.27):
   it depends on `gstreamer1.0-pipewire`, which 18.04 does not have, and even when forced in, `librustdesk.so` fails to load with `undefined symbol: fcntl64`.
-- This project rebuilds `librustdesk.so` on the Nano, adds Tegra hardware encoding, keeps the official 1.5.3 user interface, and ships it as an installable `.deb`.
+- This project rebuilds `librustdesk.so` for the Nano's system (Ubuntu 18.04), adds Tegra hardware encoding, keeps the official 1.5.3 user interface, and ships it as an installable `.deb`.
 - 1080p with a 60 Hz animated workload:
 
 | Codec (chosen in the client) | Client FPS | RustDesk process CPU (100% = one core) | Host CPU |
@@ -54,7 +54,7 @@ One `.deb` to install · hardware VP8 / H.264 / H.265 · no more pointer lag whi
 Download `rustdesk-<version>-jetson-arm64.deb` from [Releases](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases), then on the Nano:
 
 ```bash
-sudo apt install ./rustdesk-1.5.3-nano.0.2.3-jetson-arm64.deb
+sudo apt install ./rustdesk-1.5.3-nano.0.2.4-jetson-arm64.deb
 ```
 
 - The package is named `rustdesk`, like the official one, and replaces it; your ID, password and server settings are kept.
@@ -122,7 +122,7 @@ With 0.2.1 these commands left root-owned files in the user's config directory; 
 
 ## Build from source
 
-Build `librustdesk.so` natively on the Nano, then swap it into the official package with `jetson/scripts/build-deb.sh`. Steps (in Chinese) are in [jetson/BUILD-1.5.3.md](jetson/BUILD-1.5.3.md). A full rebuild of the main crate takes about 20 minutes with `--jobs 2`.
+Build `librustdesk.so` on the Nano, or cross-compile it on an x86_64 PC with Docker (`jetson/cross/`), then swap it into the official package with `jetson/scripts/build-deb.sh`. Steps (in Chinese) are in [jetson/BUILD-1.5.3.md](jetson/BUILD-1.5.3.md). A full rebuild of the main crate takes about 20 minutes with `--jobs 2`.
 
 ## Tuning
 
@@ -170,7 +170,7 @@ Side effect: other programs that ask for Cantarell get this font. Undo with `sud
 
 ## Versioning
 
-`<upstream version>-nano.<own version>`, for example `1.5.3-nano.0.2.3`: the first part follows official RustDesk, the second is this project's major.feature.fix, which does not restart when the upstream base changes. The version built into the program stays at the official 1.5.3, which peers use during negotiation. The old 1.2.0 line is `0.1.x`, available from tags `v0.1.0`–`v0.1.2`; its package is in release [`v0.1.2`](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/tag/v0.1.2).
+`<upstream version>-nano.<own version>`, for example `1.5.3-nano.0.2.4`: the first part follows official RustDesk, the second is this project's major.feature.fix, which does not restart when the upstream base changes. The version built into the program stays at the official 1.5.3, which peers use during negotiation. The old 1.2.0 line is `0.1.x`, available from tags `v0.1.0`–`v0.1.2`; its package is in release [`v0.1.2`](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/tag/v0.1.2).
 
 ## Star history
 
