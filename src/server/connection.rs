@@ -185,6 +185,11 @@ async fn login_deadline(authorized: bool, started: Instant) {
     time::sleep_until(started + LOGIN_GRACE).await
 }
 
+/// Resolves once this process has been told to exit, at once if that already happened.
+async fn wait_server_exiting(exiting: &mut hbb_common::tokio::sync::watch::Receiver<bool>) {
+    let _ = exiting.wait_for(|exiting| *exiting).await;
+}
+
 lazy_static::lazy_static! {
     // Connections between accept and authorization, oldest first; see admit_unauthorized.
     static ref UNAUTHORIZED_CONNS: Mutex<Vec<(i32, IpAddr, Arc<UnauthorizedShared>)>> = Default::default();
@@ -194,6 +199,9 @@ lazy_static::lazy_static! {
     static ref LOGIN_FAILURES: [Arc::<Mutex<HashMap<String, (i32, i32, i32)>>>; 3] = Default::default();
     static ref SESSIONS: Arc::<Mutex<HashMap<SessionKey, Session>>> = Default::default();
     static ref ALIVE_CONNS: Arc::<Mutex<Vec<i32>>> = Default::default();
+    // Becomes true once this process has been told to exit, see `Connection::notify_server_exiting`.
+    static ref SERVER_EXITING: hbb_common::tokio::sync::watch::Sender<bool> =
+        hbb_common::tokio::sync::watch::channel(false).0;
     pub static ref AUTHED_CONNS: Arc::<Mutex<Vec<AuthedConn>>> = Default::default();
     pub static ref CONTROL_PERMISSIONS_ARRAY: Arc::<Mutex<Vec<(i32, ControlPermissions)>>> = Default::default();
     static ref WAKELOCK_SENDER: Arc::<Mutex<std::sync::mpsc::Sender<(usize, usize)>>> = Arc::new(Mutex::new(start_wakelock_thread()));
@@ -712,6 +720,8 @@ impl Connection {
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         std::thread::spawn(move || Self::handle_input(_rx_input, tx_cloned));
         let mut second_timer = crate::rustdesk_interval(time::interval(Duration::from_secs(1)));
+        let mut server_exiting = SERVER_EXITING.subscribe();
+        let mut told_to_reconnect = false;
 
         #[cfg(feature = "unix-file-copy-paste")]
         let rx_clip_holder;
@@ -749,6 +759,18 @@ impl Connection {
                 _ = login_deadline(conn.authorized, started) => {
                     conn.on_close("Timeout", true).await;
                     break;
+                }
+                // This process is about to be replaced (the active user changed, the service is
+                // stopping). Tell the peer with a text its `check_if_retry` accepts, so it
+                // reconnects by itself, then keep reading until it hangs up: a socket closed with
+                // unread data answers with RST, which a Windows peer reports as os error 10054
+                // and does not retry.
+                _ = wait_server_exiting(&mut server_exiting), if !told_to_reconnect => {
+                    told_to_reconnect = true;
+                    log::info!("#{} server is exiting, ask the peer to reconnect", id);
+                    // The session is not over for the user, do not lock the screen for it.
+                    conn.lock_after_session_end = false;
+                    conn.send_close_reason_retry().await;
                 }
                 Some(data) = rx_from_cm.recv() => {
                     match data {
@@ -5698,6 +5720,22 @@ impl Connection {
 
     pub fn alive_conns() -> Vec<i32> {
         ALIVE_CONNS.lock().unwrap().clone()
+    }
+
+    /// Makes every connection of this process, authorized or not, ask its peer to reconnect.
+    /// The connections stay open until their peers hang up; poll `alive_conns` to follow that.
+    pub fn notify_server_exiting() {
+        SERVER_EXITING.send_replace(true);
+    }
+
+    // The counterpart of `send_close_reason_no_retry`: "Reset by the peer" is the text the client
+    // shows by itself when the connection ends cleanly, and its `check_if_retry` retries on it.
+    async fn send_close_reason_retry(&mut self) {
+        let mut misc = Misc::new();
+        misc.set_close_reason("Reset by the peer".to_string());
+        let mut msg_out = Message::new();
+        msg_out.set_misc(misc);
+        self.send(msg_out).await;
     }
 
     #[cfg(windows)]

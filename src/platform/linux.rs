@@ -1366,8 +1366,20 @@ fn kill_stale_cm_tray(stale_uid: &mut String, active_uid: &str) {
         return;
     }
     let targets = [format!("{exe} --cm"), format!("{exe} --tray")];
+    for (pid, cmdline) in pids_with_cmdline(&targets, Some(uid)) {
+        log::info!("kill stale `{}` (pid {}) of uid {}", cmdline, pid, uid);
+        unsafe {
+            hbb_common::libc::kill(pid, hbb_common::libc::SIGKILL);
+        }
+    }
+}
+
+/// The processes whose whole command line is one of `targets` (arguments joined with one space),
+/// owned by `uid` when given. Read from /proc; a zombie has an empty command line and never matches.
+fn pids_with_cmdline(targets: &[String], uid: Option<u32>) -> Vec<(i32, String)> {
+    let mut found = Vec::new();
     let Ok(entries) = std::fs::read_dir("/proc") else {
-        return;
+        return found;
     };
     for entry in entries.flatten() {
         let Some(pid) = entry
@@ -1378,7 +1390,7 @@ fn kill_stale_cm_tray(stale_uid: &mut String, active_uid: &str) {
             continue;
         };
         let proc_path = entry.path();
-        {
+        if let Some(uid) = uid {
             use std::os::unix::fs::MetadataExt;
             match std::fs::metadata(&proc_path) {
                 Ok(meta) if meta.uid() == uid => {}
@@ -1391,10 +1403,55 @@ fn kill_stale_cm_tray(stale_uid: &mut String, active_uid: &str) {
         let cmdline = String::from_utf8_lossy(&content).replace('\0', " ");
         let cmdline = cmdline.trim_end();
         if targets.iter().any(|target| target == cmdline) {
-            log::info!("kill stale `{}` (pid {}) of uid {}", cmdline, pid, uid);
-            unsafe {
-                hbb_common::libc::kill(pid, hbb_common::libc::SIGKILL);
-            }
+            found.push((pid, cmdline.to_owned()));
+        }
+    }
+    found
+}
+
+/// Asks every `--server` to end by itself (SIGTERM) and waits until they are gone, a little longer
+/// than the grace such a server gives its peers. Returns at once when there is none.
+///
+/// A `--server` that gets SIGTERM tells its peers to reconnect before it exits, see
+/// `exit_on_sigterm_after_notifying_peers`; the `kill -9` of `stop_rustdesk_servers` gives them a
+/// reset connection instead. That one still follows, for whatever is left.
+fn term_rustdesk_servers() {
+    let exe = std::env::current_exe()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
+    if exe.is_empty() {
+        return;
+    }
+    let targets = [format!("{exe} --server")];
+    let pids: Vec<i32> = pids_with_cmdline(&targets, None)
+        .into_iter()
+        .map(|(pid, _)| pid)
+        .collect();
+    if pids.is_empty() {
+        return;
+    }
+    for pid in &pids {
+        unsafe {
+            hbb_common::libc::kill(*pid, hbb_common::libc::SIGTERM);
+        }
+    }
+    let grace = Duration::from_millis(crate::server::SIGTERM_PEER_GRACE_MS + 500);
+    let started = Instant::now();
+    loop {
+        sleep_millis(20);
+        let left = pids_with_cmdline(&targets, None)
+            .iter()
+            .filter(|(pid, _)| pids.contains(pid))
+            .count();
+        if left == 0 || started.elapsed() >= grace {
+            log::info!(
+                "SIGTERM to {} --server, {} left after {:?}",
+                pids.len(),
+                left,
+                started.elapsed()
+            );
+            break;
         }
     }
 }
@@ -1464,6 +1521,7 @@ fn should_start_server(
 // to-do: stop_server(&mut user_server); may not stop child correctly
 // stop_rustdesk_servers() is just a temp solution here.
 fn force_stop_server() {
+    term_rustdesk_servers();
     stop_rustdesk_servers();
     sleep_millis(super::SERVICE_INTERVAL);
 }
