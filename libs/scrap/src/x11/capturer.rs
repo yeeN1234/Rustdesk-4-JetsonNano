@@ -11,6 +11,13 @@ pub struct Capturer {
 
     size: usize,
     saved_raw_data: Vec<u8>, // for faster compare and copy
+
+    // Keeps the repaint nudge running while this capturer exists, see repaint.rs.
+    #[cfg(feature = "jetson")]
+    _nudge: Option<std::sync::Arc<super::repaint::RepaintNudge>>,
+    // Where its pixel is in the captured frame, if it is inside.
+    #[cfg(feature = "jetson")]
+    nudge_offset: Option<usize>,
 }
 
 impl Capturer {
@@ -57,6 +64,25 @@ impl Capturer {
             );
         }
 
+        #[cfg(feature = "jetson")]
+        let (nudge, nudge_offset) = {
+            let nudge = super::repaint::RepaintNudge::acquire(
+                display.root(),
+                (rect.x as i32 + rect.w as i32 - 1) as i16,
+                (rect.y as i32 + rect.h as i32 - 1) as i16,
+            );
+            let offset = nudge.as_ref().and_then(|n| {
+                let x = n.x as i32 - rect.x as i32;
+                let y = n.y as i32 - rect.y as i32;
+                if pixel_width == 4 && x >= 0 && y >= 0 && x < rect.w as i32 && y < rect.h as i32 {
+                    Some((y as usize * rect.w as usize + x as usize) * 4)
+                } else {
+                    None
+                }
+            });
+            (nudge, offset)
+        };
+
         let c = Capturer {
             display,
             shmid,
@@ -64,6 +90,10 @@ impl Capturer {
             buffer,
             size,
             saved_raw_data: Vec::new(),
+            #[cfg(feature = "jetson")]
+            _nudge: nudge,
+            #[cfg(feature = "jetson")]
+            nudge_offset,
         };
         Ok(c)
     }
@@ -96,6 +126,20 @@ impl Capturer {
     pub fn frame<'b>(&'b mut self) -> std::io::Result<&'b [u8]> {
         self.get_image();
         let result = unsafe { slice::from_raw_parts(self.buffer, self.size) };
+        // The pixel the repaint nudge changes is not a change of the screen.
+        #[cfg(feature = "jetson")]
+        if let Some(offset) = self.nudge_offset {
+            let old = &mut self.saved_raw_data;
+            if old.len() == result.len()
+                && old[..offset] == result[..offset]
+                && old[offset + 4..] == result[offset + 4..]
+            {
+                return Err(io::ErrorKind::WouldBlock.into());
+            }
+            old.resize(result.len(), 0);
+            old.copy_from_slice(result);
+            return Ok(result);
+        }
         crate::would_block_if_equal(&mut self.saved_raw_data, result)?;
         Ok(result)
     }
