@@ -78,7 +78,7 @@ ln -sf cc tools/aarch64-linux-gnu-gcc && ln -sf cc tools/aarch64-linux-gnu-g++
 ## 打包 .deb
 
 ```bash
-bash jetson/scripts/build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/liblibrustdesk.so 1.5.3-nano.0.2.7 out/
+bash jetson/scripts/build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/liblibrustdesk.so 1.5.3-nano.0.2.8 out/
 ```
 
 腳本只換掉官方安裝包裡的 `librustdesk.so`、改寫 control（版本、說明、依賴），systemd 服務沿用官方；
@@ -103,6 +103,7 @@ cargo build --release --locked --jobs 2 --lib --features flutter,unix-file-copy-
 RUSTDESK_JETSON_FAULT=h265:init  ...   # 建立 H.265 編碼器時失敗
 RUSTDESK_JETSON_FAULT=h265:300   ...   # 第 300 張起編碼失敗
 RUSTDESK_JETSON_FAULT=vp8:init   ...   # 也可用 vp8、h264
+RUSTDESK_JETSON_FAULT=h265:delay1000 ...  # 每個編碼流程的第一張晚 1000 ms 才出來
 ```
 
 這個開關只供測試，發行版不包含。

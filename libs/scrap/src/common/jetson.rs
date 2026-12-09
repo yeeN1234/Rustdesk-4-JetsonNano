@@ -81,10 +81,11 @@ pub fn take_init_fallback() -> bool {
 
 // Fault injection for testing the fallback paths, compiled only with the
 // `jetson-fault-test` feature. RUSTDESK_JETSON_FAULT=<codec>:<when>, where codec is
-// vp8, h264 or h265 and when is `init` (creating the encoder fails) or a frame
-// number (encoding fails from that frame on).
+// vp8, h264 or h265 and when is `init` (creating the encoder fails), a frame
+// number (encoding fails from that frame on) or `delay<ms>` (the first frame of
+// each pipeline comes out <ms> late).
 #[cfg(feature = "jetson-fault-test")]
-fn injected_fault(codec: Codec, frame: Option<u64>) -> bool {
+fn injected_spec(codec: Codec) -> Option<String> {
     let spec = std::env::var("RUSTDESK_JETSON_FAULT").unwrap_or_default();
     let mut it = spec.splitn(2, ':');
     let (target, when) = (it.next().unwrap_or(""), it.next().unwrap_or(""));
@@ -94,12 +95,27 @@ fn injected_fault(codec: Codec, frame: Option<u64>) -> bool {
         Codec::H265 => "h265",
     };
     if target != name {
-        return false;
+        return None;
     }
+    Some(when.to_owned())
+}
+
+#[cfg(feature = "jetson-fault-test")]
+fn injected_fault(codec: Codec, frame: Option<u64>) -> bool {
+    let when = match injected_spec(codec) {
+        Some(when) => when,
+        None => return false,
+    };
     match frame {
         None => when == "init",
         Some(n) => when.parse::<u64>().map_or(false, |at| n >= at),
     }
+}
+
+#[cfg(feature = "jetson-fault-test")]
+fn injected_first_frame_delay_ms(codec: Codec) -> Option<u64> {
+    let when = injected_spec(codec)?;
+    when.strip_prefix("delay")?.parse().ok()
 }
 
 #[derive(Debug, Clone)]
@@ -239,12 +255,21 @@ impl Stats {
     }
 }
 
+// The first frame of a pipeline also allocates the encoder's buffers. On an idle
+// Nano it takes about 50 ms at 1080p and 150 ms at 4K, and more while a desktop
+// session is starting, which exceeded the 300 ms the later frames get (10-60 ms each).
+const FIRST_FRAME_TIMEOUT_MS: u64 = 2000;
+const FRAME_TIMEOUT_MS: u64 = 300;
+
 struct Pipeline {
     pipe: gst::Pipeline,
     input: AppSrc,
     output: AppSink,
     encoder: gst::Element,
     frame_len: usize,
+    warmed_up: bool, // has returned a frame
+    #[cfg(feature = "jetson-fault-test")]
+    fault_delay: Option<gst::Element>, // holds back the first frame
 }
 
 impl Drop for Pipeline {
@@ -282,6 +307,15 @@ impl Pipeline {
                 bps, keyint, keyint
             ),
         };
+        // Test builds can hold back the first frame, see injected_first_frame_delay_ms.
+        #[cfg(feature = "jetson-fault-test")]
+        let element = match injected_first_frame_delay_ms(codec) {
+            Some(ms) => {
+                log::warn!("fault test: {} first frame held back {} ms", codec.name(), ms);
+                format!("{} ! identity name=faultdelay sleep-time={}", element, ms * 1000)
+            }
+            None => element,
+        };
         let description = format!(
             "appsrc name=input is-live=true format=time ! video/x-raw,format=I420,width={},height={},framerate=30/1 ! nvvidconv ! video/x-raw(memory:NVMM),format=I420 ! {} ! appsink name=output sync=false async=false max-buffers=1",
             w, h, element
@@ -300,19 +334,24 @@ impl Pipeline {
         let encoder = pipe
             .get_by_name("encoder")
             .ok_or_else(|| anyhow!("missing encoder"))?;
+        #[cfg(feature = "jetson-fault-test")]
+        let fault_delay = pipe.get_by_name("faultdelay");
         let this = Self {
             pipe,
             input,
             output,
             encoder,
             frame_len: w * h * 3 / 2,
+            warmed_up: false,
+            #[cfg(feature = "jetson-fault-test")]
+            fault_delay,
         };
         this.pipe.set_state(gst::State::Playing)?;
         Ok(this)
     }
 
     // One frame in, one encoded access unit out.
-    fn encode(&self, yuv: &[u8], ms: i64) -> ResultType<Bytes> {
+    fn encode(&mut self, yuv: &[u8], ms: i64) -> ResultType<Bytes> {
         if ms < 0 {
             return Err(anyhow!("negative PTS"));
         }
@@ -324,15 +363,25 @@ impl Pipeline {
         let mut raw = gst::Buffer::from_mut_slice(pixels);
         raw.make_mut().set_pts(pts);
         self.input.push_buffer(raw)?;
+        let timeout = if self.warmed_up {
+            FRAME_TIMEOUT_MS
+        } else {
+            FIRST_FRAME_TIMEOUT_MS
+        };
         let sample = self
             .output
-            .try_pull_sample(gst::ClockTime::from_mseconds(300))
-            .ok_or_else(|| anyhow!("output timed out"))?;
+            .try_pull_sample(gst::ClockTime::from_mseconds(timeout))
+            .ok_or_else(|| anyhow!("output timed out after {} ms", timeout))?;
         let packet = sample.get_buffer().ok_or_else(|| anyhow!("empty sample"))?;
         if packet.get_pts() != pts {
             return Err(anyhow!("PTS mismatch"));
         }
         let data = packet.map_readable()?;
+        self.warmed_up = true;
+        #[cfg(feature = "jetson-fault-test")]
+        if let Some(delay) = self.fault_delay.take() {
+            delay.set_property("sleep-time", &0u32).ok();
+        }
         Ok(Bytes::copy_from_slice(data.as_slice()))
     }
 }
@@ -358,7 +407,18 @@ impl JetsonEncoder {
                 return Err(anyhow!("injected encode fault at frame {}", self.frames));
             }
         }
+        let first = !self.pipeline.warmed_up;
+        let started = Instant::now();
         let data = self.pipeline.encode(yuv, ms)?;
+        if first {
+            log::info!(
+                "{} {}x{}: first frame took {} ms",
+                self.codec.name(),
+                self.width,
+                self.height,
+                started.elapsed().as_millis()
+            );
+        }
         let key = match self.codec {
             Codec::Vp8 => {
                 if data.len() < 3 {
