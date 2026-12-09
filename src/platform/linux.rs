@@ -1337,6 +1337,125 @@ fn stop_rustdesk_servers() {
     ));
 }
 
+/// Kills the `--cm` and `--tray` processes of `stale_uid`, the account the replaced `--server` ran
+/// as, and clears `stale_uid`. Call it after that server has been stopped, so it cannot start more.
+///
+/// `stop_rustdesk_servers` only matches `--server`. The connection manager and the tray are
+/// children of that server, not of this service: once it is killed they are re-parented to init,
+/// and when the account changed (a login from the display manager's greeter, a user switch) nothing
+/// else can stop them -- the next `--server` runs as another user, so its
+/// `pkill -f "rustdesk --tray"` fails with EPERM, and a `--cm` only quits by itself. Seen on a
+/// Jetson Nano after logging in from the GDM screen with a session connected: three greeter-owned
+/// `--cm` each kept one core busy until the service was restarted.
+///
+/// Only a command line that is exactly `<exe> --cm` or `<exe> --tray`, owned by that uid, is
+/// matched, never the account the next server runs as.
+fn kill_stale_cm_tray(stale_uid: &mut String, active_uid: &str) {
+    let stale = std::mem::take(stale_uid);
+    if stale.is_empty() || stale == active_uid {
+        return;
+    }
+    let Ok(uid) = stale.parse::<u32>() else {
+        return;
+    };
+    let exe = std::env::current_exe()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
+    if exe.is_empty() {
+        return;
+    }
+    let targets = [format!("{exe} --cm"), format!("{exe} --tray")];
+    for (pid, cmdline) in pids_with_cmdline(&targets, Some(uid)) {
+        log::info!("kill stale `{}` (pid {}) of uid {}", cmdline, pid, uid);
+        unsafe {
+            hbb_common::libc::kill(pid, hbb_common::libc::SIGKILL);
+        }
+    }
+}
+
+/// The processes whose whole command line is one of `targets` (arguments joined with one space),
+/// owned by `uid` when given. Read from /proc; a zombie has an empty command line and never matches.
+fn pids_with_cmdline(targets: &[String], uid: Option<u32>) -> Vec<(i32, String)> {
+    let mut found = Vec::new();
+    let Ok(entries) = std::fs::read_dir("/proc") else {
+        return found;
+    };
+    for entry in entries.flatten() {
+        let Some(pid) = entry
+            .file_name()
+            .to_str()
+            .and_then(|name| name.parse::<i32>().ok())
+        else {
+            continue;
+        };
+        let proc_path = entry.path();
+        if let Some(uid) = uid {
+            use std::os::unix::fs::MetadataExt;
+            match std::fs::metadata(&proc_path) {
+                Ok(meta) if meta.uid() == uid => {}
+                _ => continue,
+            }
+        }
+        let Ok(content) = std::fs::read(proc_path.join("cmdline")) else {
+            continue;
+        };
+        let cmdline = String::from_utf8_lossy(&content).replace('\0', " ");
+        let cmdline = cmdline.trim_end();
+        if targets.iter().any(|target| target == cmdline) {
+            found.push((pid, cmdline.to_owned()));
+        }
+    }
+    found
+}
+
+/// Asks every `--server` to end by itself (SIGTERM) and waits until they are gone, a little longer
+/// than the grace such a server gives its peers. Returns at once when there is none.
+///
+/// A `--server` that gets SIGTERM tells its peers to reconnect before it exits, see
+/// `exit_on_sigterm_after_notifying_peers`; the `kill -9` of `stop_rustdesk_servers` gives them a
+/// reset connection instead. That one still follows, for whatever is left.
+fn term_rustdesk_servers() {
+    let exe = std::env::current_exe()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
+    if exe.is_empty() {
+        return;
+    }
+    let targets = [format!("{exe} --server")];
+    let pids: Vec<i32> = pids_with_cmdline(&targets, None)
+        .into_iter()
+        .map(|(pid, _)| pid)
+        .collect();
+    if pids.is_empty() {
+        return;
+    }
+    for pid in &pids {
+        unsafe {
+            hbb_common::libc::kill(*pid, hbb_common::libc::SIGTERM);
+        }
+    }
+    let grace = Duration::from_millis(crate::server::SIGTERM_PEER_GRACE_MS + 500);
+    let started = Instant::now();
+    loop {
+        sleep_millis(20);
+        let left = pids_with_cmdline(&targets, None)
+            .iter()
+            .filter(|(pid, _)| pids.contains(pid))
+            .count();
+        if left == 0 || started.elapsed() >= grace {
+            log::info!(
+                "SIGTERM to {} --server, {} left after {:?}",
+                pids.len(),
+                left,
+                started.elapsed()
+            );
+            break;
+        }
+    }
+}
+
 fn should_start_server(
     try_x11: bool,
     is_display_changed: bool,
@@ -1402,6 +1521,7 @@ fn should_start_server(
 // to-do: stop_server(&mut user_server); may not stop child correctly
 // stop_rustdesk_servers() is just a temp solution here.
 fn force_stop_server() {
+    term_rustdesk_servers();
     stop_rustdesk_servers();
     sleep_millis(super::SERVICE_INTERVAL);
 }
@@ -1454,6 +1574,9 @@ pub fn start_os_service() {
 
     let mut cm0 = false;
     let mut last_restart = Instant::now();
+    // Account of a `--server` that is being replaced because the active user changed. Its `--cm`
+    // and `--tray` are reaped once that server is stopped, see `kill_stale_cm_tray`.
+    let mut stale_uid = "".to_owned();
     while running.load(Ordering::SeqCst) {
         desktop.refresh();
         update_active_user_lookup_cache(&desktop);
@@ -1464,7 +1587,8 @@ pub fn start_os_service() {
             stop_server(&mut user_server);
             // try start subprocess "--server"
             // No need to check is_display_changed here.
-            if should_start_server(
+            let prev_uid = uid.clone();
+            let start = should_start_server(
                 true,
                 false,
                 &mut uid,
@@ -1472,8 +1596,13 @@ pub fn start_os_service() {
                 &mut cm0,
                 &mut last_restart,
                 &mut server,
-            ) {
+            );
+            if !prev_uid.is_empty() && prev_uid != uid {
+                stale_uid = prev_uid;
+            }
+            if start {
                 force_stop_server();
+                kill_stale_cm_tray(&mut stale_uid, &uid);
                 // Run the login-screen --server as the active seat0 session user (the greeter
                 // account) rather than root, so the DRM capture GPU/EGL convert never loads the
                 // vendor GPU userspace in a privileged process. is_login_wayland() matches a GDM or
@@ -1516,7 +1645,8 @@ pub fn start_os_service() {
             xauth = desktop.xauth.clone();
 
             // try start subprocess "--server"
-            if should_start_server(
+            let prev_uid = uid.clone();
+            let start = should_start_server(
                 !desktop.is_wayland(),
                 is_display_changed,
                 &mut uid,
@@ -1524,8 +1654,13 @@ pub fn start_os_service() {
                 &mut cm0,
                 &mut last_restart,
                 &mut user_server,
-            ) {
+            );
+            if !prev_uid.is_empty() && prev_uid != uid {
+                stale_uid = prev_uid;
+            }
+            if start {
                 force_stop_server();
+                kill_stale_cm_tray(&mut stale_uid, &uid);
                 start_server(Some(&desktop), &mut user_server);
             }
         } else {
@@ -1707,7 +1842,20 @@ pub fn is_prelogin() -> bool {
     if is_flatpak() {
         return false;
     }
-    let name = get_active_username();
+    has_nologin_shell(&get_active_username())
+}
+
+/// True when this process itself runs as an account that cannot log in, i.e. it is the `--server`
+/// the service started for the display manager's greeter (the login screen).
+pub fn is_login_screen_user() -> bool {
+    if is_flatpak() {
+        return false;
+    }
+    let name = crate::username();
+    !name.is_empty() && has_nologin_shell(&name)
+}
+
+fn has_nologin_shell(name: &str) -> bool {
     if let Ok(res) = run_cmds(&format!("getent passwd {}", name)) {
         return res.lines().any(|entry| {
             let shell = entry.trim().rsplit(':').next().unwrap_or_default();

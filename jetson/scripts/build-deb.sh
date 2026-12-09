@@ -5,7 +5,7 @@
 # 例：  build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/liblibrustdesk.so 1.5.3-nano.0.2.1 out
 #
 # 只換掉 usr/share/rustdesk/lib/librustdesk.so、改寫 control，其餘檔案沿用官方安裝包；
-# 安裝腳本也沿用，只改 prerm、preinst 各一行，收掉升級時多餘的訊息。
+# 安裝腳本也沿用，只改 prerm、preinst、postinst 共四行，收掉升級時多餘的訊息。
 # 不會放入任何設定檔或伺服器金鑰。需要 dpkg-deb 1.19 以上（Ubuntu 18.04 即可）。
 set -euo pipefail
 
@@ -49,6 +49,13 @@ grep -q "rm -f $svc" "$root/DEBIAN/prerm" || { echo "官方 prerm 的內容和�
 sed -i 's#^\([[:space:]]*\)service rustdesk stop || true$#\1service rustdesk stop >/dev/null 2>\&1 || true#' "$root/DEBIAN/preinst"
 grep -q 'service rustdesk stop >/dev/null 2>&1 || true' "$root/DEBIAN/preinst" || { echo "官方 preinst 的內容和預期不同，未能收掉停止服務的訊息" >&2; exit 1; }
 
+# prerm 的 systemctl disable 與 postinst 的 systemctl enable 各印一行
+# 「Removed …rustdesk.service」「Created symlink …」；照樣執行，用 --quiet 收掉訊息。
+sed -i 's#^\([[:space:]]*\)systemctl disable rustdesk || true$#\1systemctl --quiet disable rustdesk || true#' "$root/DEBIAN/prerm"
+grep -q 'systemctl --quiet disable rustdesk || true' "$root/DEBIAN/prerm" || { echo "官方 prerm 的內容和預期不同，未能把 systemctl disable 改成 --quiet" >&2; exit 1; }
+sed -i 's#^\([[:space:]]*\)systemctl enable rustdesk$#\1systemctl --quiet enable rustdesk#' "$root/DEBIAN/postinst"
+grep -q 'systemctl --quiet enable rustdesk$' "$root/DEBIAN/postinst" || { echo "官方 postinst 的內容和預期不同，未能把 systemctl enable 改成 --quiet" >&2; exit 1; }
+
 # 安裝包只應含 usr/ 底下的程式與資源。
 extra=$(cd "$root" && find . -mindepth 1 -maxdepth 1 ! -name usr ! -name DEBIAN)
 [ -z "$extra" ] || { echo "官方安裝包含有 usr/ 以外的檔案：$extra" >&2; exit 1; }
@@ -85,7 +92,6 @@ Maintainer: yeeN1234 <92346271+yeeN1234@users.noreply.github.com>
 Homepage: https://github.com/yeeN1234/Rustdesk-4-JetsonNano
 Depends: libgtk-3-0t64 | libgtk-3-0, libxcb-randr0, libxdo3 | libxdo4, libxfixes3, libxcb-shape0, libxcb-xfixes0, libasound2t64 | libasound2, libsystemd0, libva2, libva-drm2, libva-x11-2, libpulse0, libxtst6, libxcursor1, libgstreamer1.0-0, libgstreamer-plugins-base1.0-0, gstreamer1.0-plugins-base
 Recommends: nvidia-l4t-gstreamer, libayatana-appindicator3-1 | libappindicator3-1
-Suggests: curl
 Description: RustDesk $upstream remote desktop, Jetson Nano build (unofficial)
  Official RustDesk $upstream user interface with librustdesk.so rebuilt for
  L4T R32.7 (Ubuntu 18.04), using the Tegra hardware encoders for VP8, H.264

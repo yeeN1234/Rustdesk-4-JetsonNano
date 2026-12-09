@@ -652,6 +652,57 @@ pub async fn start_server(_is_server: bool) {
     crate::RendezvousMediator::start_all().await;
 }
 
+/// Longest time a `--server` that received SIGTERM waits for its peers to hang up. The service
+/// waits a little longer than this before it falls back to SIGKILL, see `term_rustdesk_servers`.
+#[cfg(target_os = "linux")]
+pub const SIGTERM_PEER_GRACE_MS: u64 = 1000;
+
+/// Makes SIGTERM end this `--server` in a way the connected peers recover from by themselves.
+///
+/// The service replaces the `--server` whenever the active user changes (a login from the display
+/// manager, a logout, a user switch). A process that dies with unread data in a socket makes the
+/// kernel answer with RST; a Windows peer reports that as os error 10054, which its
+/// `check_if_retry` does not retry on a direct connection, so the user had to press Retry. Here
+/// every connection first tells its peer to reconnect (`Connection::notify_server_exiting`), the
+/// peers hang up, and the process exits once they have, or after `SIGTERM_PEER_GRACE_MS`.
+///
+/// It ends with `_exit`, like the default action of the signal it replaces: no exit handler runs.
+/// Must be called inside the tokio runtime.
+#[cfg(target_os = "linux")]
+fn exit_on_sigterm_after_notifying_peers() {
+    use hbb_common::tokio::signal::unix::{signal, SignalKind};
+    let mut term = match signal(SignalKind::terminate()) {
+        Ok(term) => term,
+        Err(err) => {
+            // SIGTERM keeps its default action.
+            log::error!("Failed to watch SIGTERM: {}", err);
+            return;
+        }
+    };
+    tokio::spawn(async move {
+        term.recv().await;
+        let started = std::time::Instant::now();
+        log::info!(
+            "SIGTERM: ask {} connection(s) to reconnect",
+            Connection::alive_conns().len()
+        );
+        Connection::notify_server_exiting();
+        let grace = Duration::from_millis(SIGTERM_PEER_GRACE_MS);
+        while !Connection::alive_conns().is_empty() && started.elapsed() < grace {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        log::info!(
+            "SIGTERM: exit after {:?}, {} connection(s) still open",
+            started.elapsed(),
+            Connection::alive_conns().len()
+        );
+        log::logger().flush();
+        unsafe {
+            hbb_common::libc::_exit(0);
+        }
+    });
+}
+
 /// Start the host server that allows the remote peer to control the current machine.
 ///
 /// # Arguments
@@ -726,6 +777,10 @@ pub async fn start_server(is_server: bool, no_server: bool) {
             log::warn!("drm: could not spawn the availability warm ({err}); skipping it");
         }
         input_service::fix_key_down_timeout_loop();
+        #[cfg(target_os = "linux")]
+        if crate::is_server() {
+            exit_on_sigterm_after_notifying_peers();
+        }
         #[cfg(target_os = "linux")]
         if input_service::wayland_use_uinput() {
             allow_err!(input_service::setup_uinput(0, 1920, 0, 1080).await);

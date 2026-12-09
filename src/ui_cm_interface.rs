@@ -1831,8 +1831,18 @@ pub fn quit_cm() {
     // NOTE: a client merely disconnecting does not come here, the Flutter side
     // closes the window then, so this is a fallback rather than an explanation
     // for the stale processes of #15698.
+    //
+    // `_exit`, not `std::process::exit`: this runs on the status or ipc thread, and `exit` runs the
+    // destructors of every loaded library there (`_dl_fini`) while the main thread may still be
+    // inside one of them. Seen on a Jetson Nano (gdb, 0.2.5): a connection manager started for the
+    // greeter account lost its server during start-up; its main thread was waiting in the NVIDIA
+    // GLX library for the X server, and the destructor of that library, called from `exit` on the
+    // status thread, looped on `sched_yield` -- the process never ended and kept one core busy.
+    // Nothing here needs those destructors: the log is written unbuffered.
     #[cfg(all(target_os = "linux", feature = "flutter"))]
-    std::process::exit(0);
+    unsafe {
+        hbb_common::libc::_exit(0);
+    }
     #[cfg(not(all(target_os = "linux", feature = "flutter")))]
     crate::platform::quit_gui();
 }
