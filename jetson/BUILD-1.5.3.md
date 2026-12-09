@@ -78,11 +78,11 @@ ln -sf cc tools/aarch64-linux-gnu-gcc && ln -sf cc tools/aarch64-linux-gnu-g++
 ## 打包 .deb
 
 ```bash
-bash jetson/scripts/build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/liblibrustdesk.so 1.5.3-nano.0.2.8 out/
+bash jetson/scripts/build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/liblibrustdesk.so 1.5.3-nano.0.2.9 out/
 ```
 
 腳本只換掉官方安裝包裡的 `librustdesk.so`、改寫 control（版本、說明、依賴），systemd 服務沿用官方；
-安裝腳本也沿用官方，只改兩行，把升級時多餘的訊息收掉（`prerm` 的 `rm` 改 `rm -f`、`preinst` 停止服務的輸出不顯示）。
+安裝腳本也沿用官方，只改四行，把升級時多餘的訊息收掉（`prerm` 的 `rm` 改 `rm -f`、`preinst` 停止服務的輸出不顯示、`prerm` 的 `systemctl disable` 與 `postinst` 的 `systemctl enable` 加 `--quiet`）。
 依賴拿掉了 18.04 沒有的 `gstreamer1.0-pipewire`（只有 Wayland 擷取用得到）與程式沒有呼叫的 `curl`，
 加上函式庫實際連結到的 GStreamer、PulseAudio、libXtst、libXcursor，在一般 L4T 映像上不必連網就能安裝。
 
