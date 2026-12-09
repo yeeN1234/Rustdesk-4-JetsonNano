@@ -6445,6 +6445,14 @@ async fn start_ipc(
         }
         sleep(1.).await;
     }
+    // A `--server` running as the display manager's greeter account only serves the login screen.
+    // Once a real user is active the service replaces it within a second, but every request that
+    // was waiting above would first start a connection manager of its own here -- as the greeter
+    // user, on the greeter's display -- and those are left behind when this server is killed.
+    #[cfg(target_os = "linux")]
+    if !crate::platform::is_root() && crate::platform::is_login_screen_user() {
+        bail!("a user session is active, the login screen server starts no connection manager");
+    }
     let mut stream = None;
     if let Ok(s) = crate::ipc::connect(1000, "_cm").await {
         stream = Some(s);
