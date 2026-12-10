@@ -8,5 +8,7 @@ mod display;
 mod ffi;
 mod iter;
 #[cfg(feature = "jetson")]
+mod flipping;
+#[cfg(feature = "jetson")]
 mod repaint;
 mod server;

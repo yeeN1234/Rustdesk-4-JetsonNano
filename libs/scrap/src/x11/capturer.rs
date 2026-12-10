@@ -12,7 +12,10 @@ pub struct Capturer {
     size: usize,
     saved_raw_data: Vec<u8>, // for faster compare and copy
 
-    // Keeps the repaint nudge running while this capturer exists, see repaint.rs.
+    // Keeps OpenGL flipping off while this capturer exists, see flipping.rs.
+    #[cfg(feature = "jetson")]
+    _no_flip: Option<std::sync::Arc<super::flipping::NoFlip>>,
+    // Where that is not possible: keeps the repaint nudge running, see repaint.rs.
     #[cfg(feature = "jetson")]
     _nudge: Option<std::sync::Arc<super::repaint::RepaintNudge>>,
     // Where its pixel is in the captured frame, if it is inside.
@@ -65,7 +68,11 @@ impl Capturer {
         }
 
         #[cfg(feature = "jetson")]
-        let (nudge, nudge_offset) = {
+        let no_flip = super::flipping::NoFlip::acquire();
+        #[cfg(feature = "jetson")]
+        let (nudge, nudge_offset) = if no_flip.is_some() {
+            (None, None)
+        } else {
             let nudge = super::repaint::RepaintNudge::acquire(
                 display.root(),
                 (rect.x as i32 + rect.w as i32 - 1) as i16,
@@ -90,6 +97,8 @@ impl Capturer {
             buffer,
             size,
             saved_raw_data: Vec::new(),
+            #[cfg(feature = "jetson")]
+            _no_flip: no_flip,
             #[cfg(feature = "jetson")]
             _nudge: nudge,
             #[cfg(feature = "jetson")]
