@@ -78,7 +78,7 @@ ln -sf cc tools/aarch64-linux-gnu-gcc && ln -sf cc tools/aarch64-linux-gnu-g++
 ## 打包 .deb
 
 ```bash
-bash jetson/scripts/build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/liblibrustdesk.so 1.5.3-nano.0.2.10 out/
+bash jetson/scripts/build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/liblibrustdesk.so 1.5.3-nano.0.2.11 out/
 ```
 
 腳本只換掉官方安裝包裡的 `librustdesk.so`、改寫 control（版本、說明、依賴），systemd 服務沿用官方；
@@ -91,7 +91,7 @@ bash jetson/scripts/build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/libli
 - `RUSTDESK_JETSON_VP8=0`：VP8 改用 libvpx
 - `RUSTDESK_JETSON_H26X=0`：不提供 H.264／H.265
 - `RUSTDESK_MOUSE_COALESCE=0`：不合併滑鼠移動
-- `RUSTDESK_X11_REPAINT_NUDGE=0`：不做補畫（合成器出一張後再讓它出一張，讓 X 讀得到最新畫面）
+- `RUSTDESK_X11_REPAINT_NUDGE=0`：不做補畫（合成器出一張後再讓它出一張，讓 X 讀得到最新畫面；畫面連續變動時等 50 ms 沒有新畫面才補）
 
 以系統服務執行時，這些變數要加在服務的環境（例如 `systemctl edit rustdesk` 加 `Environment=...`）。
 

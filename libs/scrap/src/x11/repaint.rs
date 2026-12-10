@@ -11,6 +11,12 @@
 //! and repeats until that colour can be read back from the root window. Nothing is drawn while the
 //! screen is idle. The capturer leaves that pixel out when it compares frames.
 //!
+//! While frames keep coming, an animation or a window being dragged, the next frame shows what the
+//! last one could not, and following up each of them costs frame rate: a 60 Hz test encoded 19 to 21
+//! frames a second with a repaint after every frame and 20 to 29 without any. So once two follow-ups
+//! in a row saw other frames arrive meanwhile, frames that come closely after one another are
+//! followed up only when they pause; a frame on its own, a typed character, is followed up at once.
+//!
 //! `RUSTDESK_X11_REPAINT_NUDGE=0` turns it off.
 
 #![allow(non_camel_case_types)]
@@ -35,6 +41,12 @@ const SAME_FRAME: Duration = Duration::from_millis(5);
 // While waiting for the colour: look again at least this often, and repaint again after this long.
 const CHECK_EVERY: Duration = Duration::from_millis(8);
 const RETRY_AFTER: Duration = Duration::from_millis(60);
+// After this many follow-ups in a row that saw other frames arrive, the screen counts as streaming:
+const STREAM_AFTER: u32 = 2;
+// a frame this soon after the previous one is then part of the stream,
+const STREAM_GAP: Duration = Duration::from_millis(100);
+// which is followed up only after this long without a further frame.
+const STREAM_QUIET: Duration = Duration::from_millis(50);
 const WAIT_BUSY_MS: libc::c_int = 4;
 const WAIT_IDLE_MS: libc::c_int = 100;
 
@@ -345,6 +357,11 @@ unsafe fn run(stop: Arc<AtomicBool>, root: xcb_window_t, x: i16, y: i16) {
     let mut frames_since_repaint = 0u32;
     let mut repaints_in_cycle = 0u32;
     let mut last_event: Option<Instant> = None;
+    // The last frame that was not ours, and when a frame still to be followed up gets its repaint.
+    let mut last_real: Option<Instant> = None;
+    let mut repaint_at = Instant::now();
+    // Follow-ups in a row during which other frames were presented, or that were given up.
+    let mut busy_cycles = 0u32;
     let mut repaint_time = Instant::now();
     let mut last_check = repaint_time;
     let (mut frames, mut cycles, mut repaints, mut gave_up) = (0u64, 0u64, 0u64, 0u64);
@@ -377,6 +394,15 @@ unsafe fn run(stop: Arc<AtomicBool>, root: xcb_window_t, x: i16, y: i16) {
             if awaiting {
                 frames_since_repaint += 1;
             } else {
+                let close = last_real
+                    .map(|t| now.duration_since(t) < STREAM_GAP)
+                    .unwrap_or(false);
+                if !close {
+                    busy_cycles = 0;
+                }
+                let streaming = busy_cycles >= STREAM_AFTER;
+                last_real = Some(now);
+                repaint_at = if streaming { now + STREAM_QUIET } else { now };
                 dirty = true;
                 frames += 1;
             }
@@ -393,7 +419,16 @@ unsafe fn run(stop: Arc<AtomicBool>, root: xcb_window_t, x: i16, y: i16) {
                 awaiting = false;
                 if frames_since_repaint > 1 {
                     // Something else was presented as well, possibly after our frame.
+                    busy_cycles += 1;
                     dirty = true;
+                    last_real = Some(now);
+                    repaint_at = if busy_cycles >= STREAM_AFTER {
+                        now + STREAM_QUIET
+                    } else {
+                        now
+                    };
+                } else {
+                    busy_cycles = 0;
                 }
             } else if now.duration_since(repaint_time) >= RETRY_AFTER {
                 // Where the pixel cannot be read at all, two repaints fill both frames.
@@ -401,6 +436,10 @@ unsafe fn run(stop: Arc<AtomicBool>, root: xcb_window_t, x: i16, y: i16) {
                 if repaints_in_cycle >= limit {
                     awaiting = false;
                     gave_up += 1;
+                    // Not readable now, in the Activities overview for one: do not try again for
+                    // every frame of an animation.
+                    busy_cycles = STREAM_AFTER;
+                    last_real = Some(now);
                 } else {
                     token = TOKENS[next_token % TOKENS.len()];
                     next_token += 1;
@@ -412,7 +451,7 @@ unsafe fn run(stop: Arc<AtomicBool>, root: xcb_window_t, x: i16, y: i16) {
                 }
             }
         }
-        if !awaiting && dirty {
+        if !awaiting && dirty && now >= repaint_at {
             dirty = false;
             token = TOKENS[next_token % TOKENS.len()];
             next_token += 1;
@@ -431,7 +470,15 @@ unsafe fn run(stop: Arc<AtomicBool>, root: xcb_window_t, x: i16, y: i16) {
                 events: libc::POLLIN,
                 revents: 0,
             };
-            libc::poll(&mut pfd, 1, if awaiting { WAIT_BUSY_MS } else { WAIT_IDLE_MS });
+            let wait_ms = if awaiting {
+                WAIT_BUSY_MS
+            } else if dirty {
+                let left = repaint_at.saturating_duration_since(now).as_millis();
+                (left as libc::c_int + 1).min(WAIT_IDLE_MS)
+            } else {
+                WAIT_IDLE_MS
+            };
+            libc::poll(&mut pfd, 1, wait_ms);
         }
     }
     xcb_disconnect(c);
