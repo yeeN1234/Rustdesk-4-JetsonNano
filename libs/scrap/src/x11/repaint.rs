@@ -17,6 +17,9 @@
 //! in a row saw other frames arrive meanwhile, frames that come closely after one another are
 //! followed up only when they pause; a frame on its own, a typed character, is followed up at once.
 //!
+//! This is the fallback: where OpenGL flipping can be turned off (flipping.rs), every frame is
+//! readable and none of this runs.
+//!
 //! `RUSTDESK_X11_REPAINT_NUDGE=0` turns it off.
 
 #![allow(non_camel_case_types)]
@@ -61,24 +64,24 @@ const DAMAGE_REPORT_RAW_RECTANGLES: u32 = 0;
 
 #[repr(C)]
 #[allow(dead_code)]
-struct xcb_query_extension_reply_t {
+pub(super) struct xcb_query_extension_reply_t {
     response_type: u8,
     pad0: u8,
     sequence: u16,
     length: u32,
-    present: u8,
-    major_opcode: u8,
+    pub(super) present: u8,
+    pub(super) major_opcode: u8,
     first_event: u8,
     first_error: u8,
 }
 
 #[repr(C)]
 #[allow(dead_code)]
-struct xcb_protocol_request_t {
-    count: usize,
-    ext: *mut libc::c_void,
-    opcode: u8,
-    isvoid: u8,
+pub(super) struct xcb_protocol_request_t {
+    pub(super) count: usize,
+    pub(super) ext: *mut libc::c_void,
+    pub(super) opcode: u8,
+    pub(super) isvoid: u8,
 }
 
 #[repr(C)]
@@ -92,17 +95,17 @@ struct xcb_rectangle_t {
 
 // All in libxcb itself, which ffi.rs already links.
 extern "C" {
-    fn xcb_query_extension(
+    pub(super) fn xcb_query_extension(
         c: *mut xcb_connection_t,
         name_len: u16,
         name: *const libc::c_char,
     ) -> xcb_void_cookie_t;
-    fn xcb_query_extension_reply(
+    pub(super) fn xcb_query_extension_reply(
         c: *mut xcb_connection_t,
         cookie: xcb_void_cookie_t,
         e: *mut *mut xcb_generic_error_t,
     ) -> *mut xcb_query_extension_reply_t;
-    fn xcb_send_request(
+    pub(super) fn xcb_send_request(
         c: *mut xcb_connection_t,
         flags: libc::c_int,
         vector: *mut libc::iovec,
@@ -162,7 +165,7 @@ extern "C" {
     fn xcb_get_image_data(reply: *const libc::c_void) -> *mut u8;
     fn xcb_get_image_data_length(reply: *const libc::c_void) -> libc::c_int;
     fn xcb_poll_for_event(c: *mut xcb_connection_t) -> *mut libc::c_void;
-    fn xcb_flush(c: *mut xcb_connection_t) -> libc::c_int;
+    pub(super) fn xcb_flush(c: *mut xcb_connection_t) -> libc::c_int;
     fn xcb_get_file_descriptor(c: *mut xcb_connection_t) -> libc::c_int;
 }
 
