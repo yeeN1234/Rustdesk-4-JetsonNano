@@ -696,6 +696,9 @@ fn exit_on_sigterm_after_notifying_peers() {
             started.elapsed(),
             Connection::alive_conns().len()
         );
+        // The capturers are not dropped on this way out.
+        #[cfg(feature = "jetson")]
+        scrap::x11::allow_flipping_again();
         log::logger().flush();
         unsafe {
             hbb_common::libc::_exit(0);
@@ -780,6 +783,9 @@ pub async fn start_server(is_server: bool, no_server: bool) {
         #[cfg(target_os = "linux")]
         if crate::is_server() {
             exit_on_sigterm_after_notifying_peers();
+            // A `--server` that was killed may have left flipping off.
+            #[cfg(feature = "jetson")]
+            scrap::x11::allow_flipping_again();
         }
         #[cfg(target_os = "linux")]
         if input_service::wayland_use_uinput() {

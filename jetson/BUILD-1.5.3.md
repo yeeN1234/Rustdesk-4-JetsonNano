@@ -78,7 +78,7 @@ ln -sf cc tools/aarch64-linux-gnu-gcc && ln -sf cc tools/aarch64-linux-gnu-g++
 ## 打包 .deb
 
 ```bash
-bash jetson/scripts/build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/liblibrustdesk.so 1.5.3-nano.0.2.12 out/
+bash jetson/scripts/build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/liblibrustdesk.so 1.5.3-nano.0.2.13 out/
 ```
 
 腳本只換掉官方安裝包裡的 `librustdesk.so`、改寫 control（版本、說明、依賴），systemd 服務沿用官方；
@@ -93,6 +93,7 @@ bash jetson/scripts/build-deb.sh rustdesk-1.5.3-aarch64.deb target/release/libli
 - `RUSTDESK_MOUSE_COALESCE=0`：不合併滑鼠移動
 - `RUSTDESK_X11_NO_FLIP=0`：擷取畫面期間不關 OpenGL 翻頁（X 只讀得到合成器一半的畫面，改用下面的補畫）
 - `RUSTDESK_X11_REPAINT_NUDGE=0`：不做補畫（只在翻頁關不掉、或設了 `RUSTDESK_X11_NO_FLIP=0` 時才會用到；合成器出一張後再讓它出一張，讓 X 讀得到最新畫面）
+- `RUSTDESK_X11_CAPTURE_AHEAD=0`：不另開執行緒預先讀畫面（讀畫面、轉換、編碼依序執行）
 
 以系統服務執行時，這些變數要加在服務的環境（例如 `systemctl edit rustdesk` 加 `Environment=...`）。
 

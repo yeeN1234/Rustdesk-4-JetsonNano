@@ -21,6 +21,9 @@ pub struct Capturer {
     // Where its pixel is in the captured frame, if it is inside.
     #[cfg(feature = "jetson")]
     nudge_offset: Option<usize>,
+    // Reads the screen on its own thread, see ahead.rs. Not together with the nudge.
+    #[cfg(feature = "jetson")]
+    ahead: Option<super::ahead::Ahead>,
 }
 
 impl Capturer {
@@ -89,6 +92,17 @@ impl Capturer {
             });
             (nudge, offset)
         };
+        #[cfg(feature = "jetson")]
+        let ahead = if nudge.is_none() {
+            super::ahead::Ahead::new(
+                server,
+                display.root(),
+                (rect.x, rect.y, rect.w, rect.h),
+                size,
+            )
+        } else {
+            None
+        };
 
         let c = Capturer {
             display,
@@ -103,6 +117,8 @@ impl Capturer {
             _nudge: nudge,
             #[cfg(feature = "jetson")]
             nudge_offset,
+            #[cfg(feature = "jetson")]
+            ahead,
         };
         Ok(c)
     }
@@ -133,6 +149,13 @@ impl Capturer {
     }
 
     pub fn frame<'b>(&'b mut self) -> std::io::Result<&'b [u8]> {
+        #[cfg(feature = "jetson")]
+        if self.ahead.is_some() {
+            return match self.ahead.as_mut() {
+                Some(ahead) => ahead.frame(),
+                None => Err(io::ErrorKind::WouldBlock.into()),
+            };
+        }
         self.get_image();
         let result = unsafe { slice::from_raw_parts(self.buffer, self.size) };
         // The pixel the repaint nudge changes is not a change of the screen.
@@ -156,6 +179,11 @@ impl Capturer {
 
 impl Drop for Capturer {
     fn drop(&mut self) {
+        // Its thread uses the connection, which `display` closes.
+        #[cfg(feature = "jetson")]
+        {
+            self.ahead = None;
+        }
         unsafe {
             // Detach segment from XCB.
             xcb_shm_detach(self.display.server().raw(), self.xcbid);
