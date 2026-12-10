@@ -54,8 +54,8 @@ One `.deb` to install · hardware VP8 / H.264 / H.265 · no more pointer lag whi
 Download `rustdesk-<version>-jetson-arm64.deb` from [Releases](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases), then on the Nano:
 
 ```bash
-sha256sum rustdesk-1.5.3-nano.0.2.10-jetson-arm64.deb    # compare with SHA256SUMS from the release (optional)
-sudo apt install ./rustdesk-1.5.3-nano.0.2.10-jetson-arm64.deb
+sha256sum rustdesk-1.5.3-nano.0.2.11-jetson-arm64.deb    # compare with SHA256SUMS from the release (optional)
+sudo apt install ./rustdesk-1.5.3-nano.0.2.11-jetson-arm64.deb
 systemctl is-active rustdesk                            # prints "active" when the install worked
 ```
 
@@ -88,7 +88,7 @@ With 0.2.1 these commands left root-owned files in the user's config directory; 
 | **Hardware VP8 / H.264 / H.265** | `libs/scrap/src/common/jetson.rs`, `codec.rs`, `src/server/video_service.rs` | GStreamer `nvv4l2vp8enc` / `nvv4l2h264enc` / `nvv4l2h265enc`. H264 and H265 appear in the client's codec menu and "Auto" picks H.265; codecs can be switched and bitrate changed during a session | `RUSTDESK_JETSON_VP8=0`, `RUSTDESK_JETSON_H26X=0` |
 | **Fallback on errors** | same | If H.264 / H.265 fails to start or encode, hardware VP8 takes over and H.264 / H.265 are no longer offered until the process restarts; if hardware VP8 fails, libvpx takes over | — |
 | **Pointer-move coalescing** | `src/server/connection.rs` | Only the newest of consecutive queued pointer moves is injected; buttons and wheel keep their order. Fixes the remote pointer falling further and further behind while dragging a window | `RUSTDESK_MOUSE_COALESCE=0` |
-| **Typed characters showing up late** | `libs/scrap/src/x11/repaint.rs`, `capturer.rs` | On the Nano's GNOME desktop X returns only every second frame the compositor presents, so a single repaint (one typed character) could stay invisible to the capturer until something else repainted. After each presented frame one pixel in the bottom-right corner is changed so the compositor presents again, until that pixel can be read back; nothing is drawn while the screen is idle | `RUSTDESK_X11_REPAINT_NUDGE=0` |
+| **Typed characters showing up late** | `libs/scrap/src/x11/repaint.rs`, `capturer.rs` | On the Nano's GNOME desktop X returns only every second frame the compositor presents, so a single repaint (one typed character) could stay invisible to the capturer until something else repainted. After a presented frame one pixel in the bottom-right corner is changed so the compositor presents again, until that pixel can be read back. While the screen keeps changing (an animation, a window being dragged) this waits for a 50 ms pause instead of following every frame; nothing is drawn while the screen is idle | `RUSTDESK_X11_REPAINT_NUDGE=0` |
 | **Animated cursors** | `src/platform/linux.rs` | Busy pointers (the arrow-and-spinner shown while an app starts) are read frame by frame from the cursor theme through libXcursor. XFixes reports them as a blank 1×1 image, which made the pointer vanish | — |
 | **`--cm` runs with the user's HOME** | `src/platform/linux.rs` | The connection manager is started with `sudo -H`; Ubuntu 18.04's sudo otherwise keeps `HOME=/root`, so it could not read the user's settings (such as the UI language) | — |
 | **`sudo rustdesk` uses root's HOME** | `src/platform/linux.rs`, `src/core_main.rs` | Ubuntu 18.04's sudo keeps the user's HOME, so `sudo rustdesk --option` / `--password` used to leave root-owned files in the user's config directory; the `--server` running as the user could not read them, stopped saving settings and rejected the permanent password | — |
@@ -122,7 +122,7 @@ With 0.2.1 these commands left root-owned files in the user's config directory; 
 - L4T R32 (Ubuntu 18.04, X11) only. No Wayland capture (18.04 lacks the PipeWire packages it needs).
 - Hardware encoding needs a width that is a multiple of 8 and an even height (1920×1080, 1280×720, 1024×768 work; 1366×768 falls back to software).
 - The server-side ceiling of about 30 fps, see above.
-- One pixel in the bottom-right corner of the screen stays close to black (used for the extra repaint, see [What changed](#what-changed)); the extra repaint is tested in a GNOME session only, not in a Unity session, at the login screen or with several monitors.
+- One pixel in the bottom-right corner of the screen stays close to black (used for the extra repaint, see [What changed](#what-changed)); the extra repaint is tested in a GNOME session only, not in a Unity session, at the login screen or with several monitors. It has no effect while the GNOME Activities overview is open, where that pixel is not drawn, so typing there can still show up late.
 - The release profile disables LTO and uses `codegen-units=16`, unlike upstream (4 GB of memory).
 - System service: with 0.2.2 it is tested that the `.deb` upgrades from 0.2.1 without downloads, that the service is enabled and runs, that `--server` and the connection manager start as the desktop user with the user's HOME, and that `sudo rustdesk --option` / `--password` work. In a password-authorized session through the service, H.264, H.265 and VP8 are all hardware-encoded and "Auto" picks H.265; under the 60 Hz workload H.265 runs at about 29 fps with ~14 ms per frame and VP8 at about 29 fps with ~16 ms, the same as when run directly as the desktop user. The other figures and feature tests above come from running it directly as the desktop user.
 - Not verified: connecting at the login screen (before anyone logs in), reconnecting after a reboot, hardware-failure fallback during a client session (tested at the encoder level, see [BUILD-1.5.3.md](jetson/BUILD-1.5.3.md)). Not measured: end-to-end latency, client decoding load, image quality, long-term stability, power.
@@ -177,7 +177,7 @@ Side effect: other programs that ask for Cantarell get this font. Undo with `sud
 
 ## Versioning
 
-`<upstream version>-nano.<own version>`, for example `1.5.3-nano.0.2.10`: the first part follows official RustDesk, the second is this project's major.feature.fix, which does not restart when the upstream base changes. The version built into the program stays at the official 1.5.3, which peers use during negotiation. The old 1.2.0 line is `0.1.x`, available from tags `v0.1.0`–`v0.1.2`; its package is in release [`v0.1.2`](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/tag/v0.1.2).
+`<upstream version>-nano.<own version>`, for example `1.5.3-nano.0.2.11`: the first part follows official RustDesk, the second is this project's major.feature.fix, which does not restart when the upstream base changes. The version built into the program stays at the official 1.5.3, which peers use during negotiation. The old 1.2.0 line is `0.1.x`, available from tags `v0.1.0`–`v0.1.2`; its package is in release [`v0.1.2`](https://github.com/yeeN1234/Rustdesk-4-JetsonNano/releases/tag/v0.1.2).
 
 ## Star history
 
