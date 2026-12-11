@@ -58,9 +58,9 @@ const XCB_WINDOW_CLASS_INPUT_OUTPUT: u16 = 1;
 const XCB_CW_BACK_PIXEL: u32 = 0x0002;
 const XCB_CW_OVERRIDE_REDIRECT: u32 = 0x0200;
 const XCB_GC_FOREGROUND: u32 = 0x0004;
-const DAMAGE_QUERY_VERSION: u8 = 0;
-const DAMAGE_CREATE: u8 = 1;
-const DAMAGE_REPORT_RAW_RECTANGLES: u32 = 0;
+pub(super) const DAMAGE_QUERY_VERSION: u8 = 0;
+pub(super) const DAMAGE_CREATE: u8 = 1;
+pub(super) const DAMAGE_REPORT_RAW_RECTANGLES: u32 = 0;
 
 #[repr(C)]
 #[allow(dead_code)]
@@ -164,9 +164,9 @@ extern "C" {
     ) -> *mut libc::c_void;
     fn xcb_get_image_data(reply: *const libc::c_void) -> *mut u8;
     fn xcb_get_image_data_length(reply: *const libc::c_void) -> libc::c_int;
-    fn xcb_poll_for_event(c: *mut xcb_connection_t) -> *mut libc::c_void;
+    pub(super) fn xcb_poll_for_event(c: *mut xcb_connection_t) -> *mut libc::c_void;
     pub(super) fn xcb_flush(c: *mut xcb_connection_t) -> libc::c_int;
-    fn xcb_get_file_descriptor(c: *mut xcb_connection_t) -> libc::c_int;
+    pub(super) fn xcb_get_file_descriptor(c: *mut xcb_connection_t) -> libc::c_int;
 }
 
 lazy_static::lazy_static! {
@@ -221,7 +221,7 @@ impl Drop for RepaintNudge {
 }
 
 /// Major opcode and first event of the DAMAGE extension.
-unsafe fn damage_extension(c: *mut xcb_connection_t) -> Option<(u8, u8)> {
+pub(super) unsafe fn damage_extension(c: *mut xcb_connection_t) -> Option<(u8, u8)> {
     let name = b"DAMAGE";
     let cookie = xcb_query_extension(c, name.len() as u16, name.as_ptr() as *const libc::c_char);
     let reply = xcb_query_extension_reply(c, cookie, ptr::null_mut());
@@ -239,7 +239,7 @@ unsafe fn damage_extension(c: *mut xcb_connection_t) -> Option<(u8, u8)> {
 
 /// Send an extension request by hand. libxcb-damage is not part of every L4T installation, and the
 /// two requests needed here are a few words each.
-unsafe fn send_extension_request(
+pub(super) unsafe fn send_extension_request(
     c: *mut xcb_connection_t,
     major: u8,
     minor: u8,

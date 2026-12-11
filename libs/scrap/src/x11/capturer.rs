@@ -24,6 +24,9 @@ pub struct Capturer {
     // Reads the screen on its own thread, see ahead.rs. Not together with the nudge.
     #[cfg(feature = "jetson")]
     ahead: Option<super::ahead::Ahead>,
+    // The segment is already marked for removal.
+    #[cfg(feature = "jetson")]
+    removed: bool,
 }
 
 impl Capturer {
@@ -70,6 +73,20 @@ impl Capturer {
             );
         }
 
+        // Marked for removal once X has it attached, the segment goes away with its last user.
+        // Otherwise every `--server` that is killed or replaced leaves one behind until reboot.
+        #[cfg(feature = "jetson")]
+        let removed = unsafe {
+            let reply =
+                xcb_shm_query_version_reply(server, xcb_shm_query_version(server), ptr::null_mut());
+            if reply.is_null() {
+                false
+            } else {
+                libc::free(reply as *mut _);
+                libc::shmctl(shmid, libc::IPC_RMID, ptr::null_mut()) == 0
+            }
+        };
+
         #[cfg(feature = "jetson")]
         let no_flip = super::flipping::NoFlip::acquire();
         #[cfg(feature = "jetson")]
@@ -94,12 +111,7 @@ impl Capturer {
         };
         #[cfg(feature = "jetson")]
         let ahead = if nudge.is_none() {
-            super::ahead::Ahead::new(
-                server,
-                display.root(),
-                (rect.x, rect.y, rect.w, rect.h),
-                size,
-            )
+            super::ahead::Ahead::new(display.root(), (rect.x, rect.y, rect.w, rect.h), size)
         } else {
             None
         };
@@ -119,12 +131,22 @@ impl Capturer {
             nudge_offset,
             #[cfg(feature = "jetson")]
             ahead,
+            #[cfg(feature = "jetson")]
+            removed,
         };
         Ok(c)
     }
 
     pub fn display(&self) -> &Display {
         &self.display
+    }
+
+    /// How long `frame` may wait for a new picture, where it can wait at all (ahead.rs).
+    #[cfg(feature = "jetson")]
+    pub fn set_wait(&mut self, wait: std::time::Duration) {
+        if let Some(ahead) = self.ahead.as_mut() {
+            ahead.set_wait(wait);
+        }
     }
 
     fn get_image(&self) {
@@ -179,7 +201,7 @@ impl Capturer {
 
 impl Drop for Capturer {
     fn drop(&mut self) {
-        // Its thread uses the connection, which `display` closes.
+        // Stops its thread.
         #[cfg(feature = "jetson")]
         {
             self.ahead = None;
@@ -190,7 +212,13 @@ impl Drop for Capturer {
             // Detach segment from our space.
             libc::shmdt(self.buffer as *mut _);
             // Destroy the shared memory segment.
-            libc::shmctl(self.shmid, libc::IPC_RMID, ptr::null_mut());
+            #[cfg(feature = "jetson")]
+            let remove = !self.removed;
+            #[cfg(not(feature = "jetson"))]
+            let remove = true;
+            if remove {
+                libc::shmctl(self.shmid, libc::IPC_RMID, ptr::null_mut());
+            }
         }
     }
 }
