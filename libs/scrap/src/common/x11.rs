@@ -21,6 +21,8 @@ impl Capturer {
 
 impl TraitCapturer for Capturer {
     fn frame<'a>(&'a mut self, _timeout: Duration) -> io::Result<Frame<'a>> {
+        #[cfg(feature = "jetson")]
+        self.0.set_wait(_timeout);
         let width = self.width();
         let height = self.height();
         let pixfmt = self.0.display().pixfmt();
